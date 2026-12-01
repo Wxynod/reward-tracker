@@ -7,7 +7,7 @@
 
 (function () {
   const SYNC_KEY = "rt_push_synced";
-  const T = (s) => (window.RT_I18N?.t ? RT_I18N.t(s) : s);
+  const { T } = RT_UTIL;
   const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
   const standalone = matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
   const supported = "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;

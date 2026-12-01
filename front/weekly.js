@@ -5,23 +5,14 @@
 // 文案：整块带 data-i18n-skip，中英文都在这里按 RT_I18N.lang 直接生成（类别名走 RT_I18N.t）。
 
 (function () {
-  const NO_SPEND = new Set(["LOAN_PAYMENTS", "TRANSFER_IN", "TRANSFER_OUT", "INCOME", "BANK_FEES"]);
+  const { NO_SPEND, EN, L, T, addDays, dow, todayLocal } = RT_UTIL;   // 日期：本地日历日，周一为一周第一天
   const KEY = "rt_weekly_excl";
-  const EN = () => window.RT_I18N?.lang === "en";
-  const L = (zh, en) => (EN() ? en : zh);
-  const T = (s) => (window.RT_I18N?.t ? RT_I18N.t(s) : s);
   const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
   const WD = { zh: ["一", "二", "三", "四", "五", "六", "日"], en: ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"] };
   const reduce = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-  // ------------------------------------------------------------ 日期（本地日历日 YYYY-MM-DD，周一为一周第一天）
-  const pad = (n) => String(n).padStart(2, "0");
-  const iso = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-  const parse = (s) => new Date(+s.slice(0, 4), +s.slice(5, 7) - 1, +s.slice(8, 10));
-  const addDays = (s, n) => { const d = parse(s); d.setDate(d.getDate() + n); return iso(d); };
-  const dow = (s) => (parse(s).getDay() + 6) % 7;
+  // ------------------------------------------------------------ 日期
   const weekStart = (s) => addDays(s, -dow(s));
-  const todayLocal = () => iso(new Date());
   // 最新一期：周日 ≤ 今天的那一周（周日当天出具当周）
   const latestWeek = () => { const t = todayLocal(); return dow(t) === 6 ? weekStart(t) : addDays(weekStart(t), -7); };
   const nextIssue = () => addDays(latestWeek(), 13);

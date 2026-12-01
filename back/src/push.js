@@ -5,18 +5,13 @@
 // · 消费口径和前端周报一致：信用卡购物净额，退款冲减；还款 / 转账 / 收入 / 银行费用、年费、权益返现、「不计入分析」的交易不算。
 // · 加密：RFC 8291（aes128gcm）+ RFC 8292（VAPID，ES256），全部用 WebCrypto。
 
+import { getJSON, putJSON, httpError, enc, b64url as b64u, unb64url as unb64u, shiftDay as addDays } from "./util.js";
+
 const SUBS = "push:subs";
 const VAPID = "push:vapid";
-const SUBJECT = "https://wxynod.github.io/reward-tracker/";
-const APP_URL = "https://wxynod.github.io/reward-tracker/";
+const APP_URL = "https://wxynod.github.io/reward-tracker/";   // 也是 VAPID 的 sub（联系方式）
 const MAX_SUBS = 20;
 
-const enc = new TextEncoder();
-const b64u = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
-const unb64u = (s) => {
-  const str = atob(s.replace(/-/g, "+").replace(/_/g, "/") + "===".slice((s.length + 3) % 4));
-  return Uint8Array.from(str, (c) => c.charCodeAt(0));
-};
 const concat = (...parts) => {
   const out = new Uint8Array(parts.reduce((n, p) => n + p.length, 0));
   let i = 0;
@@ -25,7 +20,7 @@ const concat = (...parts) => {
 };
 
 // ------------------------------------------------------------ VAPID
-async function vapid(env, getJSON, putJSON) {
+async function vapid(env) {
   let v = await getJSON(env, VAPID, null);
   if (v?.publicKey && v?.privateJwk) return v;
   const pair = await crypto.subtle.generateKey({ name: "ECDSA", namedCurve: "P-256" }, true, ["sign", "verify"]);
@@ -41,7 +36,7 @@ async function vapid(env, getJSON, putJSON) {
 async function vapidHeader(v, endpoint) {
   const aud = new URL(endpoint).origin;
   const header = b64u(enc.encode(JSON.stringify({ typ: "JWT", alg: "ES256" })));
-  const claims = b64u(enc.encode(JSON.stringify({ aud, exp: Math.floor(Date.now() / 1000) + 12 * 3600, sub: SUBJECT })));
+  const claims = b64u(enc.encode(JSON.stringify({ aud, exp: Math.floor(Date.now() / 1000) + 12 * 3600, sub: APP_URL })));
   const key = await crypto.subtle.importKey("jwk", v.privateJwk, { name: "ECDSA", namedCurve: "P-256" }, false, ["sign"]);
   const sig = await crypto.subtle.sign({ name: "ECDSA", hash: "SHA-256" }, key, enc.encode(`${header}.${claims}`));
   return `vapid t=${header}.${claims}.${b64u(sig)}, k=${v.publicKey}`;
@@ -93,11 +88,9 @@ const BENEFIT_CREDIT = /\b(dining|hotel|resort|property|airline|uber|digital ent
 const ANNUAL_FEE = /annual\s*(membership\s*)?fee|membership\s*fee|card\s*member\s*fee|annual\s*card\s*fee/i;
 const FX_PER_USD = { CNY: 7.1, HKD: 7.8 };
 
-const day = (d) => d.toISOString().slice(0, 10);
-const addDays = (s, n) => day(new Date(Date.parse(s) + n * 86400000));
 // 香港时间的今天；周一为一周第一天。周日当天出具当周，其余日子是上一周
 export function latestWeek(now = Date.now()) {
-  const today = day(new Date(now + 8 * 3600000));
+  const today = new Date(now + 8 * 3600000).toISOString().slice(0, 10);
   const dow = (new Date(today).getUTCDay() + 6) % 7;
   return dow === 6 ? addDays(today, -6) : addDays(today, -dow - 7);
 }
@@ -175,9 +168,9 @@ export function weeklyMessage(s, lang) {
 // ------------------------------------------------------------ 订阅管理 & 发送
 function cleanSub(b) {
   const s = b?.subscription;
-  if (!s || typeof s.endpoint !== "string" || !/^https:\/\/[^/]+\//.test(s.endpoint) || s.endpoint.length > 1000) throw Object.assign(new Error("subscription 无效"), { status: 400 });
+  if (!s || typeof s.endpoint !== "string" || !/^https:\/\/[^/]+\//.test(s.endpoint) || s.endpoint.length > 1000) throw httpError(400, "subscription 无效");
   const keys = s.keys || {};
-  if (!/^[A-Za-z0-9_-]{80,100}$/.test(keys.p256dh || "") || !/^[A-Za-z0-9_-]{16,30}$/.test(keys.auth || "")) throw Object.assign(new Error("subscription keys 无效"), { status: 400 });
+  if (!/^[A-Za-z0-9_-]{80,100}$/.test(keys.p256dh || "") || !/^[A-Za-z0-9_-]{16,30}$/.test(keys.auth || "")) throw httpError(400, "subscription keys 无效");
   return {
     endpoint: s.endpoint,
     keys: { p256dh: keys.p256dh, auth: keys.auth },
@@ -187,17 +180,19 @@ function cleanSub(b) {
   };
 }
 
-export function pushRoutes({ getJSON, putJSON, loadAll }) {
+// loadAll 来自 index.js（传进来，避免循环 import）
+export function pushRoutes(loadAll) {
   return {
-    "GET /api/push/key": async (env) => ({ key: (await vapid(env, getJSON, putJSON)).publicKey }),
+    "GET /api/push/key": async (env) => ({ key: (await vapid(env)).publicKey }),
     "POST /api/push/subscribe": async (env, body) => {
       const sub = cleanSub(body);
       const all = await getJSON(env, SUBS, []);
       const prev = all.find((s) => s.endpoint === sub.endpoint);
       const subs = all.filter((s) => s.endpoint !== sub.endpoint);
       subs.push({ ...prev, ...sub, created: prev?.created || new Date().toISOString() });
-      await putJSON(env, SUBS, subs.slice(-MAX_SUBS));
-      return { ok: true, devices: subs.length };
+      const kept = subs.slice(-MAX_SUBS);
+      await putJSON(env, SUBS, kept);
+      return { ok: true, devices: kept.length };
     },
     "POST /api/push/unsubscribe": async (env, body) => {
       const ep = String(body.endpoint || "");
@@ -210,27 +205,27 @@ export function pushRoutes({ getJSON, putJSON, loadAll }) {
     "POST /api/push/test": async (env, body) => {
       const ep = String(body.endpoint || "");
       const sub = (await getJSON(env, SUBS, [])).find((s) => s.endpoint === ep);
-      if (!sub) throw Object.assign(new Error("这台设备还没有开启通知"), { status: 404 });
-      const v = await vapid(env, getJSON, putJSON);
+      if (!sub) throw httpError(404, "这台设备还没有开启通知");
+      const v = await vapid(env);
       const msg = weeklyMessage(weeklySummary(await loadAll(env), latestWeek(), sub.excl), sub.lang);
       const status = await sendOne(v, sub, msg);
       if (status === 404 || status === 410) {
         await putJSON(env, SUBS, (await getJSON(env, SUBS, [])).filter((s) => s.endpoint !== ep));
-        throw Object.assign(new Error("推送服务说这个订阅已失效，请关掉通知再重新打开"), { status: 410 });
+        throw httpError(410, "推送服务说这个订阅已失效，请关掉通知再重新打开");
       }
-      if (status >= 300) throw Object.assign(new Error(`推送服务返回 ${status}`), { status: 502 });
+      if (status >= 300) throw httpError(502, `推送服务返回 ${status}`);
       return { ok: true };
     },
   };
 }
 
 // cron：每周日给所有设备推当周周报；同一周只推一次（last_week 记录）
-export async function sendWeekly(env, { getJSON, putJSON, loadAll }) {
+export async function sendWeekly(env, loadAll) {
   const subs = await getJSON(env, SUBS, []);
   if (!subs.length) return;
   const ws = latestWeek();
   const data = await loadAll(env);
-  const v = await vapid(env, getJSON, putJSON);
+  const v = await vapid(env);
   const keep = [];
   for (const sub of subs) {
     if (sub.last_week === ws) { keep.push(sub); continue; }

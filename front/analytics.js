@@ -7,8 +7,7 @@
   const OTHER_COLOR = "#a39c90";
   // 浅 → 深，单一色相；用 CSS 变量，夜间模式自动换成暗底 → 亮红的版本
   const HEAT = ["var(--heat-0)", "var(--heat-1)", "var(--heat-2)", "var(--heat-3)", "var(--heat-4)"];
-  const NO_SPEND = new Set(["LOAN_PAYMENTS", "TRANSFER_IN", "TRANSFER_OUT", "INCOME", "BANK_FEES"]);
-  const WEEK = ["一", "二", "三", "四", "五", "六", "日"];
+  const { NO_SPEND, WEEK, iso, parse, addDays, dow } = RT_UTIL;   // 日期全部按本地日历日 YYYY-MM-DD
 
   const ui = { card: "", group: "card", single: "", node: { lv: "year", k: String(new Date().getFullYear()) } };
   const D = window.RT_DRILL;
@@ -27,20 +26,7 @@
   const GROUP_OF = Object.fromEntries(GROUPS.flatMap((g) => g.keys.map((k) => [k, g.id])));
   const groupOf = (t) => GROUP_OF[I.info(t).key] || "other";
 
-  // ------------------------------------------------------------ 日期工具（全部按本地日历日 YYYY-MM-DD）
-  const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-  const parse = (s) => new Date(+s.slice(0, 4), +s.slice(5, 7) - 1, +s.slice(8, 10));
-  const addDays = (s, n) => { const d = parse(s); d.setDate(d.getDate() + n); return iso(d); };
-  const dow = (s) => (parse(s).getDay() + 6) % 7; // 周一 = 0
   const weekStart = (s) => addDays(s, -dow(s));
-  const bucketOf = (s, g) =>
-    g === "day" ? s : g === "week" ? weekStart(s) : g === "month" ? s.slice(0, 7) : `${s.slice(0, 4)}-Q${Math.ceil(+s.slice(5, 7) / 3)}`;
-  const nextBucket = (b, g) => {
-    if (g === "day") return addDays(b, 1);
-    if (g === "week") return addDays(b, 7);
-    if (g === "month") { let y = +b.slice(0, 4), m = +b.slice(5, 7) + 1; if (m > 12) { m = 1; y++; } return `${y}-${String(m).padStart(2, "0")}`; }
-    let y = +b.slice(0, 4), q = +b.slice(6) + 1; if (q > 4) { q = 1; y++; } return `${y}-Q${q}`;
-  };
   const bucketLabel = (b, g, long) => {
     if (g === "day") return long ? `${+b.slice(5, 7)}月${+b.slice(8)}日 周${WEEK[dow(b)]}` : `${+b.slice(5, 7)}/${+b.slice(8)}`;
     if (g === "week") return long ? `${+b.slice(5, 7)}/${+b.slice(8)} 起的一周` : `${+b.slice(5, 7)}/${+b.slice(8)}`;

@@ -2,9 +2,9 @@ name = "reward-tracker"
 main = "src/index.js"
 compatibility_date = "2026-11-01"
 
-# 每天 06:00（香港时间）让 Plaid 去银行抓交易（和 src/index.js 的 REFRESH_CRON 保持一致）
+# 每天 06:00（香港时间）让 Plaid 去银行抓交易（src/index.js 的 REFRESH_CRON）
 # 每天 09:17（香港时间）刷新港币汇率并同步一次：金管局公布后覆盖之前用 ECB 补的日期
-# 每周日 21:07（香港时间）推送周报（和 src/index.js 的 WEEKLY_CRON 保持一致）
+# 每周日 21:07（香港时间）推送周报（src/index.js 的 WEEKLY_CRON）
 [triggers]
 crons = ["0 22 * * *", "17 1 * * *", "7 13 * * SUN"]
 
@@ -23,4 +23,5 @@ binding = "DB"
 id = "7104fc4b159941feaf274e9b023422d5"
 
 # 机密信息用 wrangler secret put 设置，不要写在这里：
-#   PLAID_CLIENT_ID / PLAID_SECRET / APP_USERNAME / APP_PASSWORD / SESSION_SECRET / APPLE_INGEST_TOKEN
+#   PLAID_CLIENT_ID / PLAID_SECRET / APP_USERNAME / APP_PASSWORD / SESSION_SECRET
+#   INGEST_TOKEN（可选）：导入脚本 / 油猴脚本只凭它写入交易，不能读数据

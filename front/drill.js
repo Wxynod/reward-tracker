@@ -3,13 +3,7 @@
 // 交互：双击柱子进入下一级；左上角 ↰ 返回上一级；面包屑可以跳回任意一级；「选择时间」按年 / 季 / 月 / 周列出有记录的时间。
 
 (function () {
-  const WEEK = ["一", "二", "三", "四", "五", "六", "日"];
-  const pad = (n) => String(n).padStart(2, "0");
-  const iso = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-  const parse = (s) => new Date(+s.slice(0, 4), +s.slice(5, 7) - 1, +s.slice(8, 10));
-  const addDays = (s, n) => { const d = parse(s); d.setDate(d.getDate() + n); return iso(d); };
-  const dow = (s) => (parse(s).getDay() + 6) % 7;
-  const today = () => iso(new Date());
+  const { WEEK, pad, addDays, dow, todayLocal: today } = RT_UTIL;
   const monthEnd = (ym) => `${ym}-${pad(new Date(+ym.slice(0, 4), +ym.slice(5, 7), 0).getDate())}`;
   const qOf = (s) => `${s.slice(0, 4)}-Q${Math.ceil(+s.slice(5, 7) / 3)}`;
   const weekOf = (s) => addDays(s, -dow(s));
@@ -56,7 +50,6 @@
     return long ? `${+k.slice(5, 7)}月${+k.slice(8)}日 周${WEEK[dow(k)]}` : `${+k.slice(5, 7)}/${+k.slice(8)}`;
   }
   const childLabel = (lv, k, long) => label({ lv: lv === "day" ? "day" : lv, k }, long);
-  const levelName = { all: "全部", year: "年", quarter: "季度", month: "月", week: "周" };
 
   function niceMax(v) {
     const raw = v / 4, p = Math.pow(10, Math.floor(Math.log10(raw)));

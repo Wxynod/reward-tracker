@@ -223,7 +223,7 @@
       </div>`;
   }
   async function setFace(acctId, sid) {
-    const next = JSON.parse(JSON.stringify(state.rewards));
+    const next = structuredClone(state.rewards);
     next.cardface = next.cardface || {};
     next.cardface[acctId] = sid;
     await saveRewards(next, "卡面已更新");

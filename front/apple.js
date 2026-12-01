@@ -179,7 +179,7 @@
   }
 
   // ---------------------------------------------------------------- 账单：月底出账，次月倒数第 5 天还款
-  const pad = (n) => String(n).padStart(2, "0");
+  const { pad } = RT_UTIL;
   const eom = (y, m) => `${y}-${pad(m)}-${pad(new Date(Date.UTC(y, m, 0)).getUTCDate())}`;           // m：1–12
   const dueOf = (y, m) => `${y}-${pad(m)}-${pad(new Date(Date.UTC(y, m, 0)).getUTCDate() - 4)}`;     // 当月倒数第 5 天
   function liability(a, txns, t0) {

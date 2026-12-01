@@ -215,27 +215,7 @@
       }
     });
 
-    // 手机：按住顶部把手或内容顶部往下拖，超过 100px 或甩得快就关闭
-    const panel = el.querySelector(".d-panel"), body = el.querySelector(".d-body");
-    let y0 = null, dy = 0, t0 = 0;
-    panel.addEventListener("touchstart", (e) => {
-      if (!matchMedia("(max-width: 640px)").matches) return;
-      if (body.scrollTop > 0 && !e.target.closest(".d-grab, .d-nav")) return;
-      y0 = e.touches[0].clientY; dy = 0; t0 = Date.now(); panel.style.transition = "none";
-    }, { passive: true });
-    panel.addEventListener("touchmove", (e) => {
-      if (y0 == null) return;
-      dy = Math.max(0, e.touches[0].clientY - y0);
-      panel.style.transform = `translateY(${dy}px)`;
-      el.querySelector(".d-backdrop").style.opacity = String(Math.max(0, 1 - dy / 400));
-    }, { passive: true });
-    panel.addEventListener("touchend", () => {
-      if (y0 == null) return;
-      panel.style.transition = ""; el.querySelector(".d-backdrop").style.opacity = "";
-      const fast = dy / Math.max(1, Date.now() - t0) > 0.6;
-      if (dy > 100 || (fast && dy > 30)) close(); else panel.style.transform = "";
-      y0 = null;
-    });
+    RT_UTIL.swipeToClose(el, close, { fadeBackdrop: true });   // 手机：下拉关闭
     return el;
   }
 

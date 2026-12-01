@@ -211,25 +211,7 @@
     });
     el.addEventListener("change", (e) => { if (e.target.closest("[data-ad-chooser]")) RT_CARDS.handleChooserFile(e, current); });
 
-    // 手机：下拉关闭
-    const panel = el.querySelector(".d-panel"), body = el.querySelector(".d-body");
-    let y0 = null, dy = 0, t0 = 0;
-    panel.addEventListener("touchstart", (e) => {
-      if (!matchMedia("(max-width: 640px)").matches) return;
-      if (body.scrollTop > 0 && !e.target.closest(".d-grab, .d-nav")) return;
-      y0 = e.touches[0].clientY; dy = 0; t0 = Date.now(); panel.style.transition = "none";
-    }, { passive: true });
-    panel.addEventListener("touchmove", (e) => {
-      if (y0 == null) return;
-      dy = Math.max(0, e.touches[0].clientY - y0);
-      panel.style.transform = `translateY(${dy}px)`;
-    }, { passive: true });
-    panel.addEventListener("touchend", () => {
-      if (y0 == null) return;
-      panel.style.transition = "";
-      if (dy > 100 || (dy / Math.max(1, Date.now() - t0) > 0.6 && dy > 30)) close(); else panel.style.transform = "";
-      y0 = null;
-    });
+    RT_UTIL.swipeToClose(el, close);   // 手机：下拉关闭
     RT_CARDS.onChange(() => paint());
     return el;
   }

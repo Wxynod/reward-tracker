@@ -212,6 +212,7 @@ Every route except `/api/login` requires `Authorization: Bearer <session token>`
 | `index.html`, `style.css` | Shell, tabs, sheets; warm "paper" theme in Noto Serif SC; responsive below 560 px |
 | `i18n.js` | English / Chinese switch. The UI is written in Chinese; in English mode a `MutationObserver` translates text nodes and `placeholder` / `title` / `aria-label` before paint, using exact phrases, regex rules (dates, amounts, counts) and phrase fragments. Untranslated strings are collected in `RT_I18N.missing`. |
 | `config.js` | Worker URL and Brandfetch client ID (public by design) |
+| `util.js` | Shared helpers loaded before the other modules: local-date maths, non-spend categories, zh/en text helpers, swipe-to-close for bottom sheets |
 | `app.js` | State, API client, login, Plaid Link, Points / Transactions / Accounts tabs, edit mode |
 | `rewards.js` | Programs, card products, earn rules, points engine |
 | `icons.js` | 35+ category icons and MCC/PFC → category mapping |
@@ -223,7 +224,7 @@ Every route except `/api/login` requires `Authorization: Bearer <session token>`
 | `acct.js` | Account detail sheet |
 | `calendar.js` | Billing calendar |
 
-All script and style tags carry a `?v=YYYYMMDDx` query for cache busting (currently `20261109b`). Bump it on every frontend change.
+All script and style tags carry a `?v=YYYYMMDDx` query for cache busting (currently `20261201a`). Bump it on every frontend change.
 
 ---
 
@@ -245,6 +246,7 @@ npx wrangler secret put PLAID_SECRET
 npx wrangler secret put APP_USERNAME
 npx wrangler secret put APP_PASSWORD
 npx wrangler secret put SESSION_SECRET   # node -e "console.log(require('crypto').randomBytes(32).toString('base64url'))"
+npx wrangler secret put INGEST_TOKEN     # optional: lets the import scripts and userscripts write transactions (never read)
 
 npx wrangler deploy
 ```

@@ -6,6 +6,7 @@
 // 可选：Worker secret INGEST_TOKEN 设置后，脚本可以只凭这个令牌调用写入接口（不能读数据）。
 
 import { pushRoutes, sendWeekly } from "./push.js";
+import { getJSON, putJSON, httpError, enc, b64url, unb64url, dateOrNull, shiftDay } from "./util.js";
 
 const PLAID_HOSTS = {
   sandbox: "https://sandbox.plaid.com",
@@ -15,6 +16,10 @@ const PLAID_HOSTS = {
 const SESSION_DAYS = 14;   // 登录有效期
 const MAX_FAILS = 5;       // 同一 IP 连续失败次数上限
 const LOCK_SECONDS = 900;  // 超限后锁定时长
+
+// 定时任务，和 wrangler.toml [triggers] crons 保持一致（另一条 17 1 * * * 是每天刷新港币汇率 + 同步）
+const REFRESH_CRON = "0 22 * * *";   // 每天 06:00（香港时间）让 Plaid 去银行抓一次交易
+const WEEKLY_CRON = "7 13 * * SUN";  // 周日 21:07（香港时间）推送周报
 
 export default {
   async fetch(request, env) {
@@ -47,7 +52,7 @@ export default {
     if (event.cron === WEEKLY_CRON) {
       ctx.waitUntil((async () => {
         await syncAllItems(env, "cron").catch((e) => console.error("sync", e.message));
-        await sendWeekly(env, { getJSON, putJSON, loadAll });
+        await sendWeekly(env, loadAll);
       })().catch((e) => console.error("weekly push", e.message)));
       return;
     }
@@ -66,8 +71,8 @@ async function refreshAllItems(env, by) {
   const ids = await getJSON(env, "items", []);
   const results = [];
   for (const id of ids) {
-    const item = await getItem(env, id);
-    if (isManual(item)) continue; // 手动导入的账户没有 Plaid 连接
+    const item = await getJSON(env, `item:${id}`, null);
+    if (!item || isManual(item)) continue; // 手动导入的账户没有 Plaid 连接
     try {
       await plaid(env, "/transactions/refresh", { access_token: item.access_token });
       results.push({ institution: item.institution, ok: true });
@@ -79,11 +84,6 @@ async function refreshAllItems(env, by) {
   return results;
 }
 
-// 周日 21:07（香港时间）推送周报
-const WEEKLY_CRON = "7 13 * * SUN";
-// 每天 06:00（香港时间）让 Plaid 去银行抓一次交易
-const REFRESH_CRON = "0 22 * * *";
-
 // 「同步」和「从银行抓取」的最近时间：KV meta:fetch = { sync_at, sync_by, refresh_at, refresh_by }
 // by：manual（点按钮）/ auto（打开网页时自动补）/ cron（定时任务）。随 /api/data 下发，前端据此决定要不要自动同步。
 const FETCH_META = "meta:fetch";
@@ -94,13 +94,14 @@ async function markFetch(env, kind, by) {
   await putJSON(env, FETCH_META, meta);
 }
 
-async function syncAllItems(env, by = "manual") {
+// full：cursor 清零、全量重拉（/api/resync）。单个连接失败只记在它自己的 item.error 上
+async function syncAllItems(env, by = "manual", { full = false } = {}) {
   const ids = await getJSON(env, "items", []);
   for (const id of ids) {
     const item = await getJSON(env, `item:${id}`, null);
     if (!item || isManual(item)) continue;
     try {
-      await syncItem(env, id);
+      await syncItem(env, id, { full });
     } catch (e) {
       const it = await getItem(env, id);
       it.error = { code: e.plaid?.code || "UNKNOWN", message: e.message };
@@ -183,15 +184,7 @@ const ROUTES = {
 
   // 全量重新拉取：cursor 清零，重建交易缓存（用来补齐旧交易缺的 MCC 等字段；/transactions/sync 不按次计费）
   "POST /api/resync": async (env) => {
-    const ids = await getJSON(env, "items", []);
-    for (const id of ids) {
-      try { await syncItem(env, id, { full: true }); }
-      catch (e) {
-        const item = await getItem(env, id);
-        item.error = { code: e.plaid?.code || "UNKNOWN", message: e.message };
-        await putJSON(env, `item:${id}`, item);
-      }
-    }
+    await syncAllItems(env, "manual", { full: true });
     return loadAll(env);
   },
 
@@ -199,12 +192,13 @@ const ROUTES = {
   "PUT /api/rewards": async (env, body) => {
     const r = body.rewards;
     if (!r || typeof r !== "object" || Array.isArray(r)) throw httpError(400, "rewards must be an object");
+    const obj = (v) => (v && typeof v === "object" ? v : {});
     const clean = {
-      cards: r.cards && typeof r.cards === "object" ? r.cards : {},
-      rules: r.rules && typeof r.rules === "object" ? r.rules : {},
-      balances: r.balances && typeof r.balances === "object" ? r.balances : {},
-      closing: r.closing && typeof r.closing === "object" ? r.closing : {}, // 每张卡的账单日（1–31）
-      cardface: r.cardface && typeof r.cardface === "object" ? r.cardface : {}, // 每张卡选的卡面样式
+      cards: obj(r.cards),          // 账户 → 卡型
+      rules: obj(r.rules),          // 学到的倍数
+      balances: obj(r.balances),    // 各积分计划余额
+      closing: obj(r.closing),      // 每张卡的账单日（1–31）
+      cardface: obj(r.cardface),    // 每张卡选的卡面样式
       ignore: cleanIgnore(r.ignore), // 「不计入分析」：单笔交易 id / 同名交易（可带日期范围）
     };
     if (JSON.stringify(clean).length > 200_000) throw httpError(413, "rewards too large");
@@ -244,19 +238,12 @@ const ROUTES = {
 
   // 卡面图库：用 wrangler kv bulk put 从本机导入（cardlib = 名字列表，cardlib:<名字> = 图片），只在登录后返回
   "GET /api/cardlib": async (env) => {
-    const names = await getJSON(env, "cardlib", []);
-    const vals = await Promise.all(names.map((n) => env.DB.get(`cardlib:${n}`)));
-    const out = {};
-    names.forEach((n, i) => { if (vals[i]) out[n] = vals[i]; });
-    return { images: out };
+    return { images: await kvImages(env, "cardlib", "cardlib:") };
   },
 
   // 用户上传的卡面照片（已在浏览器里裁成横版 JPEG），每张卡一个 KV 键
   "GET /api/cardimgs": async (env) => {
-    const ids = await getJSON(env, "cardimgs", []);
-    const out = {};
-    for (const id of ids) { const v = await env.DB.get(`cardimg:${id}`); if (v) out[id] = v; }
-    return { images: out };
+    return { images: await kvImages(env, "cardimgs", "cardimg:") };
   },
   "PUT /api/cardimg": async (env, body) => {
     const id = String(body.account_id || "");
@@ -311,10 +298,14 @@ const ROUTES = {
 };
 
 // 周报推送：GET /api/push/key、POST /api/push/subscribe | unsubscribe | test（见 push.js）
-// putJSON 等在文件后面才定义，用箭头函数延迟取值
-Object.assign(ROUTES, pushRoutes({
-  getJSON: (...a) => getJSON(...a), putJSON: (...a) => putJSON(...a), loadAll: (...a) => loadAll(...a),
-}));
+Object.assign(ROUTES, pushRoutes(loadAll));
+
+// 图片列表键（名字数组）+ 每张图一个键 → { 名字: dataURL }
+async function kvImages(env, listKey, prefix) {
+  const names = await getJSON(env, listKey, []);
+  const vals = await Promise.all(names.map((n) => env.DB.get(prefix + n)));
+  return Object.fromEntries(names.map((n, i) => [n, vals[i]]).filter(([, v]) => v));
+}
 
 // ---------------------------------------------------------------- sync
 
@@ -455,11 +446,10 @@ async function loadAll(env) {
 // 金管局最后日期之前的 E 一律删除（节假日按金管局前一日收盘价算），之后的近期日期继续用 ECB 补。
 const HKD_FX_KEY = "fx:usd_hkd";
 const HKD_FX_START = "2022-12-15";
-const shiftDay = (day, n) => new Date(Date.parse(day) + n * 86400000).toISOString().slice(0, 10);
 
-async function fetchUsdRates(provider, currency, from, to) {
+async function fetchUsdRates(provider, currency, from, to, timeout = 15000) {
   const params = new URLSearchParams({ base: "USD", quotes: currency, providers: provider, from, to });
-  const res = await fetch("https://api.frankfurter.dev/v2/rates?" + params, { signal: AbortSignal.timeout(15000) });
+  const res = await fetch("https://api.frankfurter.dev/v2/rates?" + params, { signal: AbortSignal.timeout(timeout) });
   if (!res.ok) throw new Error(`${provider} ${res.status}`);
   return (await res.json()).filter(r => r.base === "USD" && r.quote === currency &&
     dateOrNull(r.date) && Number.isFinite(r.rate) && r.rate > 0);
@@ -515,7 +505,6 @@ async function hkdRatesForData(env) {
 function cleanIgnore(v) {
   const out = { ids: {}, names: [] };
   if (!v || typeof v !== "object") return out;
-  const isDate = (s) => typeof s === "string" && /^\d{4}-\d{2}-\d{2}$/.test(s);
   if (v.ids && typeof v.ids === "object" && !Array.isArray(v.ids)) {
     for (const id of Object.keys(v.ids).slice(0, 5000)) if (id.length <= 200 && v.ids[id]) out.ids[id] = true;
   }
@@ -523,7 +512,7 @@ function cleanIgnore(v) {
     for (const r of v.names.slice(0, 500)) {
       if (!r || typeof r.name !== "string" || !r.name.trim() || r.name.length > 200) continue;
       const all = r.from == null && r.to == null;
-      if (!all && !(isDate(r.from) && isDate(r.to) && r.from <= r.to)) throw httpError(400, "ignore range: start must be on or before end");
+      if (!all && !(dateOrNull(r.from) && dateOrNull(r.to) && r.from <= r.to)) throw httpError(400, "ignore range: start must be on or before end");
       out.names.push({ name: r.name.trim().toLowerCase(), label: String(r.label || r.name).slice(0, 200), from: all ? null : r.from, to: all ? null : r.to });
     }
   }
@@ -657,8 +646,6 @@ const str = (v, max = 200) => (v == null ? null : String(v).slice(0, max));
 const num = (v) => (typeof v === "number" && Number.isFinite(v) ? v : null);
 // 问卷里的「N/A」原样保留（前端显示为「没有」）；空着的是 null（显示为「—」）
 const numOrNA = (v) => (v === "N/A" ? "N/A" : num(v));
-const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
-const dateOrNull = (v) => (typeof v === "string" && DATE_RE.test(v) ? v : null);
 
 function cleanManualAccount(a) {
   if (!a || typeof a !== "object") throw httpError(400, "account 必须是对象");
@@ -752,14 +739,9 @@ async function settlePulseTransactions(transactions) {
   }
   for (const [year, batch] of byYear) {
     const dates = batch.map(t => t.authorized_date || t.date).sort();
-    const from = new Date(Date.parse(dates[0]) - 14 * 86400000).toISOString().slice(0, 10);
-    const params = new URLSearchParams({ base: "USD", quotes: "CNY", providers: "ECB", from, to: dates.at(-1) });
     let rows;
     try {
-      const response = await fetch("https://api.frankfurter.dev/v2/rates?" + params, { signal: AbortSignal.timeout(8000) });
-      if (!response.ok) throw new Error();
-      rows = (await response.json()).filter(r => r.base === "USD" && r.quote === "CNY" &&
-        dateOrNull(r.date) && Number.isFinite(r.rate) && r.rate > 0).sort((a, b) => a.date.localeCompare(b.date));
+      rows = (await fetchUsdRates("ECB", "CNY", shiftDay(dates[0], -14), dates.at(-1), 8000)).sort((a, b) => a.date.localeCompare(b.date));
     } catch {
       throw httpError(503, `暂时无法获取 ${year} 年人民币参考汇率，请稍后重试导入`);
     }
@@ -921,13 +903,6 @@ async function getItem(env, id) {
   return item;
 }
 
-async function getJSON(env, key, fallback) {
-  const v = await env.DB.get(key, "json");
-  return v ?? fallback;
-}
-
-const putJSON = (env, key, value) => env.DB.put(key, JSON.stringify(value));
-
 // ---------------------------------------------------------------- auth
 
 async function login(request, env, cors) {
@@ -956,9 +931,9 @@ async function login(request, env, cors) {
 // 令牌格式：base64url(payload).base64url(HMAC-SHA256(payload))
 // 更换 SESSION_SECRET 即可让所有已登录设备失效
 async function signSession(env, payload) {
-  const data = b64url(new TextEncoder().encode(JSON.stringify(payload)));
-  const sig = await crypto.subtle.sign("HMAC", await hmacKey(env), new TextEncoder().encode(data));
-  return `${data}.${b64url(new Uint8Array(sig))}`;
+  const data = b64url(enc.encode(JSON.stringify(payload)));
+  const sig = await crypto.subtle.sign("HMAC", await hmacKey(env), enc.encode(data));
+  return `${data}.${b64url(sig)}`;
 }
 
 async function verifySession(request, env) {
@@ -968,7 +943,7 @@ async function verifySession(request, env) {
   if (!data || !sig) return false;
   try {
     const ok = await crypto.subtle.verify(
-      "HMAC", await hmacKey(env), unb64url(sig), new TextEncoder().encode(data)
+      "HMAC", await hmacKey(env), unb64url(sig), enc.encode(data)
     );
     if (!ok) return false;
     const p = JSON.parse(new TextDecoder().decode(unb64url(data)));
@@ -980,25 +955,13 @@ async function verifySession(request, env) {
 
 const hmacKey = (env) =>
   crypto.subtle.importKey(
-    "raw", new TextEncoder().encode(env.SESSION_SECRET),
+    "raw", enc.encode(env.SESSION_SECRET),
     { name: "HMAC", hash: "SHA-256" }, false, ["sign", "verify"]
   );
 
 async function safeEqual(a, b) {
-  const enc = new TextEncoder();
   const [x, y] = await Promise.all([a, b].map((s) => crypto.subtle.digest("SHA-256", enc.encode(s))));
   return crypto.subtle.timingSafeEqual(x, y);
-}
-
-function b64url(bytes) {
-  let s = "";
-  for (const b of bytes) s += String.fromCharCode(b);
-  return btoa(s).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
-}
-
-function unb64url(str) {
-  const s = atob(str.replace(/-/g, "+").replace(/_/g, "/"));
-  return Uint8Array.from(s, (c) => c.charCodeAt(0));
 }
 
 function corsHeaders(request, env) {
@@ -1019,10 +982,4 @@ function json(data, status, headers) {
     status,
     headers: { ...headers, "Content-Type": "application/json; charset=utf-8" },
   });
-}
-
-function httpError(status, message) {
-  const e = new Error(message);
-  e.status = status;
-  return e;
 }

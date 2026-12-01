@@ -369,10 +369,6 @@ body.editing main { padding-bottom: 120px; }
   background: color-mix(in srgb, var(--c) 13%, var(--tint));
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c) 22%, transparent);
 }
-.cat-icon .mlogo {
-  position: absolute; right: -5px; bottom: -5px; width: 18px; height: 18px;
-  border-radius: 50%; object-fit: cover; background: var(--logo-bg); border: 2px solid var(--paper);
-}
 .cat-name { color: var(--c-ui); }
 .txn .warn { color: var(--seal); border-bottom: 1px dotted var(--seal); cursor: help; }
 
@@ -487,7 +483,6 @@ body.editing main { padding-bottom: 120px; }
 .chart .hit { fill: transparent; cursor: default; }
 .chart .col.hover .seg-rect { filter: brightness(1.08); }
 .chart .col.hover .hit { fill: rgb(var(--hov) / .04); }
-.chart .avg-line { fill: none; stroke: var(--ink); stroke-width: 2; stroke-linejoin: round; opacity: .75; }
 .chart .wk-day { fill: var(--muted-2); } .chart .wk-end { fill: var(--seal); }
 .chart .day-cell:hover { stroke: var(--ink); stroke-width: 1.5; }
 .cal-wrap { overflow-x: auto; }
@@ -501,13 +496,7 @@ body.editing main { padding-bottom: 120px; }
 .heat-legend { gap: 4px; margin-top: 8px; }
 .heat-legend i { width: 12px; height: 12px; }
 
-.an-table { margin-top: 8px; font-size: 13px; }
-.an-table summary { cursor: pointer; color: var(--muted); font-size: 12px; }
 .tbl-wrap { overflow-x: auto; max-height: 280px; margin-top: 6px; }
-.an-table table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
-.an-table th, .an-table td { padding: 4px 10px; border-bottom: 1px solid var(--line); text-align: right; white-space: nowrap; }
-.an-table th:first-child, .an-table td:first-child { text-align: left; }
-.an-table th { color: var(--muted); font-weight: 500; position: sticky; top: 0; background: var(--card); }
 
 .hbar { display: grid; grid-template-columns: minmax(0, 150px) 1fr auto; gap: 10px; align-items: center; padding: 5px 0; font-size: 13px; }
 .hbar-label { display: flex; align-items: center; gap: 8px; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -870,11 +859,6 @@ html.d-lock, html.d-lock body { overflow: hidden; }
   grid-row: 1 / span 2; position: relative; border: none; padding: 0; background: none; cursor: pointer;
   border-radius: 7px; align-self: start; margin-top: 2px;
 }
-.acct-face > .face-hint {
-  position: absolute; inset: 0; display: grid; place-items: center; border-radius: 6px;
-  background: rgba(20, 16, 12, .55); color: #fff; font-size: 11px; opacity: 0; transition: opacity .15s;
-}
-.acct-face:hover > .face-hint { opacity: 1; }
 .acct-face .cc { transition: transform .2s; }
 .acct-face:hover .cc { transform: translateY(-2px) rotate(-1.5deg); }
 .row-face { border: none; background: none; padding: 0; cursor: pointer; display: inline-flex; }

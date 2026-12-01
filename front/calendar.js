@@ -4,13 +4,8 @@
 // 用到 app.js 的全局：state、R、fmt、esc、cardName、creditAccounts、closingDay、closingIn、lastClosing、dueInfo、today、RT_CARDS、RT_ACCT。
 
 (function () {
-  const WEEK = ["一", "二", "三", "四", "五", "六", "日"];
-  const pad = (n) => String(n).padStart(2, "0");
-  const iso = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-  const parse = (s) => new Date(+s.slice(0, 4), +s.slice(5, 7) - 1, +s.slice(8, 10));
-  const addDays = (s, n) => { const d = parse(s); d.setDate(d.getDate() + n); return iso(d); };
+  const { WEEK, pad, parse, addDays, todayLocal } = RT_UTIL;
   const diff = (a, b) => Math.round((parse(b) - parse(a)) / 864e5);
-  const todayLocal = () => iso(new Date());
   const narrow = () => innerWidth < 640;
   const evKey = (e) => `${e.a.id}|${e.kind}|${e.date}`;
   const md = (s) => `${+s.slice(5, 7)}/${+s.slice(8, 10)}`;
@@ -375,5 +370,5 @@
     if (e.key === "ArrowRight") el.querySelector('[data-cal-nav="1"]')?.click();
   }, true);
 
-  window.RT_CAL = { open, close, refresh: paint, summary, tiles, events, feeInfo };
+  window.RT_CAL = { open, close, refresh: paint, tiles, feeInfo };
 })();

@@ -492,14 +492,6 @@ function txnRow(t) {
   </div>`;
 }
 
-const CAT = {
-  FOOD_AND_DRINK: "餐饮", GENERAL_MERCHANDISE: "购物", TRAVEL: "旅行", TRANSPORTATION: "交通",
-  ENTERTAINMENT: "娱乐", GENERAL_SERVICES: "服务", PERSONAL_CARE: "个人护理", MEDICAL: "医疗",
-  RENT_AND_UTILITIES: "房租水电", HOME_IMPROVEMENT: "家居", LOAN_PAYMENTS: "还款", TRANSFER_IN: "转入",
-  TRANSFER_OUT: "转出", BANK_FEES: "银行费用", INCOME: "收入", GOVERNMENT_AND_NON_PROFIT: "政府/公益",
-};
-const catName = (c) => CAT[c] || c;
-
 // ---------------------------------------------------------------- benefits
 
 function benefitProgress(b) {
@@ -578,8 +570,8 @@ function brilliantCreditCards(today) {
 }
 
 function renderBenefits() {
-  const today = new Date().toISOString().slice(0, 10);
-  const auto = brilliantCreditCards(today) + rotationCards(today);
+  const t0 = today();
+  const auto = brilliantCreditCards(t0) + rotationCards(t0);
   const list = [...state.benefits].sort((a, b) => a.end.localeCompare(b.end));
   if (!list.length) {
     $("#benefit-list").innerHTML = auto + `<div class="empty">还没有自定义权益任务。例如开卡奖励的消费门槛、每月 Uber / 餐饮 credit。</div>`;
@@ -590,7 +582,7 @@ function renderBenefits() {
     const target = Number(b.target) || 0;
     const pct = target ? Math.min(100, (value / target) * 100) : 0;
     const done = value >= target && target > 0;
-    const daysLeft = Math.ceil((new Date(b.end) - new Date(today)) / 864e5);
+    const daysLeft = Math.ceil((new Date(b.end) - new Date(t0)) / 864e5);
     const show = (n) => (b.type === "count" ? `${n} 笔` : fmt(n));
     const a = state.accounts[b.account_id];
     const status = done ? "已完成" : daysLeft < 0 ? "已过期" : `还差 ${show(Math.max(0, target - value))} · 剩 ${daysLeft} 天`;
@@ -619,7 +611,7 @@ function renderAccounts() {
   const tb = $(".acct-toolbar");
   tb.hidden = !creditAccounts().length;
   if (window.RT_CAL && creditAccounts().length) {
-    $("#acct-sum").innerHTML = RT_CAL.tiles ? RT_CAL.tiles() : RT_CAL.summary();
+    $("#acct-sum").innerHTML = RT_CAL.tiles();
     const ico = $(".cal-ico b"); if (ico) ico.textContent = new Date().getDate();
   }
   const onboarding = window.RT_APPLE?.onboardHTML() || "";
@@ -686,7 +678,7 @@ function renderCatBar() {
 
 // ---------------------------------------------------------------- rewards
 
-const today = () => new Date().toISOString().slice(0, 10);
+const today = RT_UTIL.todayLocal;   // 本地日期（香港早上 8 点前按 UTC 算会差一天）
 const creditAccounts = () => Object.values(state.accounts).filter((a) => a.type === "credit");
 const productOf = (a) => (Object.hasOwn(state.rewards.cards, a.id) ? state.rewards.cards[a.id] || null : R.guessProduct(a));
 const unitWord = (prog) => (R.PROGRAMS[prog].unit === "cash" ? "" : " 点");
@@ -929,13 +921,11 @@ function updateScrollButtons() {
 const pointsUI = { prog: null, node: { lv: "year", k: String(new Date().getFullYear()) } };
 
 function periodStarts(t0) {
-  const d = new Date(+t0.slice(0, 4), +t0.slice(5, 7) - 1, +t0.slice(8, 10));
-  const iso = (x) => `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, "0")}-${String(x.getDate()).padStart(2, "0")}`;
-  const wk = new Date(d); wk.setDate(d.getDate() - ((d.getDay() + 6) % 7));
-  const q = Math.floor(d.getMonth() / 3) * 3;
+  const { addDays, dow, pad } = RT_UTIL;
+  const q = Math.floor((+t0.slice(5, 7) - 1) / 3) * 3;
   return [
-    ["今日", t0], ["本周", iso(wk)], ["本月", `${t0.slice(0, 7)}-01`],
-    ["本季", `${t0.slice(0, 4)}-${String(q + 1).padStart(2, "0")}-01`], ["本年", `${t0.slice(0, 4)}-01-01`],
+    ["今日", t0], ["本周", addDays(t0, -dow(t0))], ["本月", `${t0.slice(0, 7)}-01`],
+    ["本季", `${t0.slice(0, 4)}-${pad(q + 1)}-01`], ["本年", `${t0.slice(0, 4)}-01-01`],
   ];
 }
 
@@ -977,7 +967,7 @@ function renderPointsDrill(keys) {
     const e = state.earn.get(t.id);
     if (e && e.cat !== "none" && earningsGroup(e.program) === k) entries.push({ date: t.date, s: k, v: e.earned });
   }
-  const fmtP = (v) => (p.unit === "cash" ? "" : "") + R.fmtEarned(v, p.unit) + (p.unit === "cash" ? "" : " 点");
+  const fmtP = (v) => R.fmtEarned(v, p.unit) + (p.unit === "cash" ? "" : " 点");
   const shortP = (v) => (p.unit === "cash" ? `$${Math.round(v)}` : Math.abs(v) >= 1000 ? `${(v / 1000).toFixed(v >= 10000 ? 0 : 1)}k` : String(Math.round(v)));
   $("#points-drill").innerHTML = RT_DRILL.chart({
     id: "pts", node: pointsUI.node, entries, fmt: fmtP, short: shortP,
@@ -988,12 +978,11 @@ function renderPointsDrill(keys) {
 
 function renderSettings() {
   const accts = creditAccounts();
-  const options = productOptions;
   $("#card-map").innerHTML = accts.length ? accts.map((a) => `
     <label class="map-row">
       <span class="map-title"><button type="button" class="row-face" data-face-acct="${esc(a.id)}" title="更换卡面">${RT_CARDS.face(a, "xs")}</button>${esc(a.institution)} · ${esc(cardNameMask(a))}${cardName(a) !== a.name ? `（${esc(a.name)}）` : ""}</span>
       <span class="map-controls">
-        <select data-map="${esc(a.id)}"><option value="">不计积分</option>${options(productOf(a))}</select>
+        <select data-map="${esc(a.id)}"><option value="">不计积分</option>${productOptions(productOf(a))}</select>
       </span>
     </label>`).join("") : `<p class="hint">还没有信用卡账户</p>`;
 
@@ -1025,14 +1014,14 @@ async function saveRewards(next, okMsg) {
 function setEditing(on) {
   state.editing = on;
   // ignore：「不计入分析」规则的草稿，保存时整体写回
-  state.draft = on ? { rates: {}, balances: {}, ignore: JSON.parse(JSON.stringify(state.rewards.ignore || { ids: {}, names: [] })) } : null;
+  state.draft = on ? { rates: {}, balances: {}, ignore: structuredClone(state.rewards.ignore || { ids: {}, names: [] }) } : null;
   $("#editbar").hidden = !on;
   $("#btn-edit").textContent = on ? "保存" : "更新";
   render();
 }
 
 async function saveEdit() {
-  const next = JSON.parse(JSON.stringify(state.rewards));
+  const next = structuredClone(state.rewards);
   let changed = 0;
   for (const [tid, raw] of Object.entries(state.draft.rates)) {
     if (raw === "") continue;
@@ -1153,13 +1142,13 @@ function bindRewards() {
     if (el.dataset.closing) {
       const v = el.value === "" ? null : Math.round(Number(el.value));
       if (v !== null && !(v >= 1 && v <= 31)) { toast("账单日填 1–31"); return; }
-      const next = JSON.parse(JSON.stringify(state.rewards));
+      const next = structuredClone(state.rewards);
       next.closing = next.closing || {};
       if (v === null) delete next.closing[el.dataset.closing]; else next.closing[el.dataset.closing] = v;
       return saveRewards(next, v === null ? "已清除账单日（按月底结算）" : `账单日已设为每月 ${v} 号`);
     }
     if (!el.dataset.map) return;
-    const next = JSON.parse(JSON.stringify(state.rewards));
+    const next = structuredClone(state.rewards);
     next.cards[el.dataset.map] = el.value;
     saveRewards(next, "卡片对应已更新");
   });
@@ -1168,7 +1157,7 @@ function bindRewards() {
     if (!b) return;
     const [acct, ...rest] = b.dataset.unrule.split("|");
     const key = rest.join("|");
-    const next = JSON.parse(JSON.stringify(state.rewards));
+    const next = structuredClone(state.rewards);
     if (next.rules[acct]) { delete next.rules[acct][key]; if (!Object.keys(next.rules[acct]).length) delete next.rules[acct]; }
     saveRewards(next, "已删除，恢复按卡片默认倍数");
   });
@@ -1201,8 +1190,6 @@ function limitBar(a) {
     <div class="limit-nums"><span>已用 ${pct.toFixed(0)}%${level === "high" ? " · 偏高" : ""}</span><span>可用 ${esc(moneyText(avail, a, true))}</span></div>
   </div>`;
 }
-
-// ---------------------------------------------------------------- ui
 
 // ---------------------------------------------------------------- login
 
@@ -1325,7 +1312,7 @@ document.addEventListener("visibilitychange", () => { if (document.visibilitySta
 // 窗口宽度跨过手机断点时重画图表（图表按宽度选择不同的画布比例）
 let wasNarrow = innerWidth < 560;
 addEventListener("resize", () => { const n = innerWidth < 560; if (n !== wasNarrow) { wasNarrow = n; render(); } });
-$("#f-month").value = new Date().toISOString().slice(0, 7);
+$("#f-month").value = today().slice(0, 7);
 $("#r-month").value = $("#f-month").value;
 render();
 if (cfg.token) {

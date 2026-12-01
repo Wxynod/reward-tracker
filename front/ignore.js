@@ -8,8 +8,7 @@
 // 用到 app.js 的全局：state、esc、fmt、txnAmt、cardName、render、toast、saveRewards。
 
 (function () {
-  const EN = () => window.RT_I18N?.lang === "en";
-  const L = (zh, en) => (EN() ? en : zh);
+  const { EN, L } = RT_UTIL;
   const empty = () => ({ ids: {}, names: [] });
   const nameKey = (t) => String(t.merchant || t.name || "").trim().replace(/\s+/g, " ").toLowerCase();
   const label = (t) => String(t.merchant || t.name || "").trim();
@@ -199,7 +198,7 @@
       "None yet. After tapping “Update”, each transaction gets an option to exclude it from analytics (e.g. e-wallet top-ups, balance transfers).")}</p>`;
   }
   async function removeRule(kind, key) {
-    const next = JSON.parse(JSON.stringify(state.rewards));
+    const next = structuredClone(state.rewards);
     next.ignore = next.ignore || empty();
     if (kind === "name") next.ignore.names.splice(+key, 1); else delete next.ignore.ids[key];
     await saveRewards(next, L("已删除，这些交易重新计入分析", "Removed — those transactions count again"));
