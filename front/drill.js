@@ -101,7 +101,7 @@
       const xl = (i % every === 0) ? `<text x="${(L + step * i + step / 2).toFixed(1)}" y="${H - 8}" class="tick${future ? " future" : ""}" text-anchor="middle">${escH(childLabel(lv, d.k))}</text>` : "";
       const tip = `${childLabel(lv, d.k, true)}${canDrill ? "（双击进入）" : ""}|合计 ${fmt(d.total)}|` +
         (series.length > 1 ? series.filter((s) => d.by[s.id]).sort((a, b) => d.by[b.id] - d.by[a.id]).map((s) => `${s.color}~${s.label}~${fmt(d.by[s.id])}`).join("|") : "");
-      return `<g class="col${canDrill ? " drillable" : ""}">${segs}${big}${xl}<rect x="${(L + step * i).toFixed(1)}" y="${T}" width="${step.toFixed(1)}" height="${ph}" class="hit"
+      return `<g class="col${canDrill ? " drillable" : ""}" style="--i:${i}">${segs}${big}${xl}<rect x="${(L + step * i).toFixed(1)}" y="${T}" width="${step.toFixed(1)}" height="${ph}" class="hit"
         data-tip="${escH(tip.replace(/\|$/, ""))}" ${canDrill ? `data-drill="${escH(d.k)}" data-drill-lv="${lv}"` : ""}/></g>`;
     }).join("");
 
@@ -159,17 +159,25 @@
     if (root.dataset.drillBound?.includes(`|${id}|`)) return;
     root.dataset.drillBound = `${root.dataset.drillBound || ""}|${id}|`;
     const own = (e) => e.target.closest(`[data-drill-id="${CSS.escape(id)}"]`);
+    // 下钻 / 返回后，新画出来的柱子依次升起（fresh 只留 0.9 秒，之后的普通重画不重放）
+    const go = (node) => {
+      registry.get(id).setNode(node);
+      const box = root.querySelector(`[data-drill-id="${CSS.escape(id)}"]`);
+      if (!box) return;
+      box.classList.add("fresh");
+      setTimeout(() => box.classList.toggle("fresh", false), 900);
+    };
     root.addEventListener("dblclick", (e) => {
       const box = own(e); if (!box) return;
       const t = e.target.closest("[data-drill]");
       if (!t) return;
       e.preventDefault();
-      registry.get(id).setNode({ lv: t.dataset.drillLv, k: t.dataset.drill });
+      go({ lv: t.dataset.drillLv, k: t.dataset.drill });
     });
     root.addEventListener("click", (e) => {
       const box = own(e); if (!box) return;
-      const go = e.target.closest("[data-drill-go]");
-      if (go) { registry.get(id).setNode(JSON.parse(go.dataset.drillGo)); return; }
+      const to =e.target.closest("[data-drill-go]");
+      if (to) { go(JSON.parse(to.dataset.drillGo)); return; }
       const pk = box.querySelector(".picker");
       if (e.target.closest("[data-picker-open]")) {
         const cur = registry.get(id).opts.node;

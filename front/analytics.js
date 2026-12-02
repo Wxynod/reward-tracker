@@ -203,7 +203,7 @@
     const top = avg.indexOf(Math.max(...avg));
     const bars = avg.map((v, i) => {
       const h = (Math.max(0, v) / max) * ph, x = L + step * i + (step - bw) / 2;
-      return `<rect x="${x}" y="${T + ph - h}" width="${bw}" height="${Math.max(h, 0.5)}" rx="3" class="${i >= 5 ? "wk-end" : "wk-day"}"/>
+      return `<rect x="${x}" y="${T + ph - h}" width="${bw}" height="${Math.max(h, 0.5)}" rx="3" class="${i >= 5 ? "wk-end" : "wk-day"} rise" style="--i:${i}"/>
         ${i === top ? `<text x="${x + bw / 2}" y="${T + ph - h - 5}" class="val" text-anchor="middle">${short(v)}</text>` : ""}
         <text x="${x + bw / 2}" y="${H - 8}" class="tick" text-anchor="middle">周${WEEK[i]}</text>
         <rect x="${L + step * i}" y="${T}" width="${step}" height="${ph}" class="hit" data-tip="${esc(`周${WEEK[i]}|日均 ${money(v)}|共 ${days[i]} 天 · 合计 ${money(sums[i])}`)}"/>`;
@@ -359,7 +359,7 @@
     const W = 360, H = 130, T = 14, B = 22, ph = H - T - B, step = W / 12, bw = step * 0.6;
     const spark = mv.map((v, i) => {
       const h = (Math.max(0, v) / mmax) * ph, x = step * i + (step - bw) / 2;
-      return `<rect x="${x}" y="${T + ph - h}" width="${bw}" height="${Math.max(h, 0.5)}" rx="3" fill="${c.color}" opacity="${months[i] === today.slice(0, 7) ? 1 : 0.8}"/>
+      return `<rect x="${x}" y="${T + ph - h}" width="${bw}" height="${Math.max(h, 0.5)}" rx="3" fill="${c.color}" opacity="${months[i] === today.slice(0, 7) ? 1 : 0.8}" class="rise" style="--i:${i}"/>
         ${i % 3 === 2 || i === 11 ? `<text x="${x + bw / 2}" y="${H - 6}" class="tick" text-anchor="middle">${+months[i].slice(5)}月</text>` : ""}
         <rect x="${step * i}" y="${T}" width="${step}" height="${ph}" class="hit" data-tip="${esc(`${months[i].slice(0, 4)} 年 ${+months[i].slice(5)} 月|${money(v)}`)}"/>`;
     }).join("");

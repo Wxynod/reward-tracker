@@ -251,6 +251,7 @@ async function ingest(data) {
 
 async function load() {
   await ingest(await api("/api/data"));
+  animateIn($(".tab.active"));
   loadLogos();
   window.RT_CARDS?.loadImages();
 }
@@ -1086,6 +1087,8 @@ function toggleSettings(open) {
   btn.setAttribute("aria-expanded", String(show));
   if (show) {
     renderFetchTimes();   // 「x 分钟前」随打开时刻更新
+    // 手机上面板是 fixed：贴着按钮下沿 8px 打开（刘海屏、换行后的按钮高度都不一样）
+    panel.style.setProperty("--settings-top", `${Math.round(btn.getBoundingClientRect().bottom + 8)}px`);
     panel.hidden = false;
     panel.scrollTop = 0;
     void panel.offsetHeight; // 强制重排，保证过渡从收起状态开始
@@ -1252,6 +1255,16 @@ function placeTabInk(instant) {
   if (instant) { void ink.offsetWidth; ink.style.transition = ""; }
 }
 
+// 进入一个标签页（或首次拿到数据）时，给它 1 秒的 anim-in：进度条、额度条、柱子在这段时间里长出来。
+// 只在进入时播放——之后搜索、筛选引起的重画不会让动画重放。
+const animTimers = new WeakMap();
+function animateIn(el) {
+  if (!el) return;
+  clearTimeout(animTimers.get(el));
+  el.classList.remove("anim-in"); void el.offsetWidth; el.classList.add("anim-in");
+  animTimers.set(el, setTimeout(() => el.classList.remove("anim-in"), 1100));
+}
+
 let toastTimer;
 function toast(msg) {
   const el = $("#toast");
@@ -1264,6 +1277,7 @@ function bind() {
     if (b.classList.contains("active")) return;
     $$(".tabs button").forEach((x) => x.classList.toggle("active", x === b));
     $$(".tab").forEach((t) => t.classList.toggle("active", t.id === `tab-${b.dataset.tab}`));
+    animateIn($(`#tab-${b.dataset.tab}`));
     placeTabInk();
   }));
   // 标签下划线滑动：可见、换语言、窗口变化时都重新定位

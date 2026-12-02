@@ -2178,3 +2178,111 @@ html:not([lang="en"]) dialog h2 { font-size: 23px; }
 html:not([lang="en"]) .section-title .hkt-src { font-family: var(--font-body); font-weight: 400; letter-spacing: 0; }
 @media (max-width: 640px) { html:not([lang="en"]) .cal-title h3 { font-size: 21px; } }
 @media (max-width: 560px) { html:not([lang="en"]) .rewards-head h2 { font-size: 21px; } }
+
+/* ================================================================ 细节打磨：字体渲染、交互过渡、进场动画
+   放在最后，只做增量：补齐漏掉的过渡和焦点状态，修手机上的几个小毛病。 */
+
+/* ---- 字体渲染 */
+html {
+  -webkit-text-size-adjust: 100%; text-size-adjust: 100%;    /* iPhone 横屏时不自动放大字号 */
+  -webkit-tap-highlight-color: transparent;                    /* 点按不闪灰块，改由下面的 :active 反馈 */
+  scrollbar-color: var(--rule) transparent;                    /* 桌面滚动条跟纸色走（Windows 上尤其明显） */
+}
+body { -moz-osx-font-smoothing: grayscale; }
+/* 标题和展示用大数字：开字距微调和连字 */
+:is(h1, h2, h3, h4, .pbal, .stat .value, .d-amt, .ad-stats b, .up-d b, .hkt-nums b, .wk-total, .wk-big, .wk-entry-range, .wk-range, .drill-total) {
+  text-rendering: optimizeLegibility; font-kerning: normal;
+}
+/* 标题换行均衡；正文段落避免最后一行只剩一两个字（如单独一个「点」） */
+:is(h1, h2, h3, h4, .section-title) { text-wrap: balance; }
+:is(p, .hint, .pmeta, .an-sub, .manual-note, .wk-sub, .wk-lede, .ap-lead, .ap-safe, .ag-note, .drill-hint, .push-msg) { text-wrap: pretty; }
+::selection { background: color-mix(in srgb, var(--seal) 18%, transparent); }
+
+/* ---- 统一的微过渡：之前 hover 时边框 / 底色是瞬间跳变的控件 */
+.d-btn, .drill-up, .drill-pick, .pick, .picker-all, .picker-close, .crumbs button, .csel-btn, .csel-opt, .fp-tile, .fp-upload,
+.ag-open, .theme-src button, .wk-arch-row, .msel-opt, .wk-range, .seg button, .scroll-btn, .tabs button, .chip, .src-tag,
+.month, .filters > input, .form :is(input, select), :is(.an-filters, .map-row, .unknown-row, .ad-field, .an-head) :is(input, select) {
+  transition: border-color .18s ease, background-color .18s ease, color .18s ease, box-shadow .22s ease, opacity .2s ease, transform .15s ease;
+}
+/* 分段按钮（积分计划、按卡 / 按类别、语言、外观、字体）：选中态的白底和投影淡入，不再硬切 */
+.seg button:hover:not(.on) { color: var(--ink); }
+/* 轮播翻页按钮：到头时淡出，悬停描边 */
+.scroll-btn:hover { border-color: var(--ink); }
+/* 按下的触感：小控件轻微缩一下 */
+:is(.d-btn, .drill-up, .scroll-btn, .pick, .picker-all, .ign-btn, .msel-quick button):active:not(:disabled) { transform: scale(.94); }
+:is(.seg button, .cat-chip, .drill-pick, .csel-btn, .msel-btn, .ad-face-btn):active { transform: scale(.97); }
+.cat-chip { transition: border-color .15s, background .15s, transform .15s ease; }
+:is(.up-tile, .ag-item, .wk-entry, .cal-btn):active { transform: scale(.985); transition-duration: .1s; }
+.cal-day:active { transform: scale(.97); transition-duration: .1s; }
+/* 列表行：手机点按时给一下底色（没有 hover 可用） */
+:is(#txn-list .txn, #account-list .acct, .wk-txn, .csel-opt, .msel-opt, .wk-arch-row):active { background-color: rgb(var(--hov) / .06); }
+
+/* ---- 焦点：键盘操作时有清楚的印红描边；输入框聚焦时描边 + 一圈淡红光 */
+:where(button, summary, a, [tabindex]):focus-visible { outline: 2px solid var(--seal); outline-offset: 2px; border-radius: 6px; }
+:is(.form, .filters, .an-filters, .map-row, .unknown-row, .ad-field, .an-head, .login-card) :is(input, select):focus, .month:focus {
+  outline: none; border-color: var(--ink); box-shadow: 0 0 0 3px color-mix(in srgb, var(--seal) 14%, transparent);
+}
+:is(.rate-edit, .bal-edit):focus-within { box-shadow: 0 0 0 3px color-mix(in srgb, var(--seal) 18%, transparent); }
+.rate-edit, .bal-edit { transition: box-shadow .2s ease; }
+
+/* ---- 手机上的 hover 残留：手指点过之后卡片一直「浮」着。没有真 hover 的设备上不做位移 */
+@media (hover: none) {
+  .cal-btn:hover, .up-tile:hover, .wk-entry:hover, .cal-day:hover:not(.hl), .ag-item:hover:not(.hl),
+  .acct-toolbar .cal-btn:hover .cal-ico, .acct:hover .acct-face .cc, .acct-face:hover .cc, .row-face:hover .cc, .wk-entry:hover .wk-entry-go svg { transform: none; }
+  .ad-stage .cc:hover { transform: perspective(900px) rotateX(7deg); }
+  .up-tile:hover, .wk-entry:hover, .ag-item:hover:not(.hl) { box-shadow: none; }
+  .cat-chip:hover:not(.on) { border-color: var(--line); }
+}
+
+/* ---- 手机设置面板：紧贴设置按钮下方 8px 打开（由 app.js 写入 --settings-top），高度不超出屏幕 */
+@media (max-width: 560px) {
+  .settings { top: max(8px, var(--settings-top, 112px)); max-height: calc(100dvh - max(8px, var(--settings-top, 112px)) - 16px); overscroll-behavior: contain; }
+}
+
+/* ---- 展开 / 收起（新增权益任务、原始数据、Apple CSV 说明…）：高度平滑展开，旧浏览器退回淡入 */
+@supports selector(::details-content) {
+  details { interpolate-size: allow-keywords; }
+  details::details-content {
+    block-size: 0; overflow: clip; opacity: 0;
+    transition: block-size .34s cubic-bezier(.22, 1, .36, 1), opacity .24s ease, content-visibility .34s allow-discrete;
+  }
+  details[open]::details-content { block-size: auto; opacity: 1; }
+}
+@supports not selector(::details-content) {
+  details[open] > :not(summary) { animation: fadeDown .32s cubic-bezier(.22, 1, .36, 1) both; }
+}
+@keyframes fadeDown { from { opacity: 0; transform: translateY(-4px); } }
+
+/* ---- 之前没有进场动画的弹层：下钻图的「选择时间」、图表提示框、登录卡片 */
+.picker:not([hidden]) { transform-origin: top right; animation: popIn .26s cubic-bezier(.22, 1, .36, 1); }
+@keyframes popIn { from { opacity: 0; transform: translateY(-6px) scale(.98); } }
+#an-tip { animation: tipIn .14s ease-out; }
+@keyframes tipIn { from { opacity: 0; transform: translateY(3px); } }
+.login { min-height: 100svh; }
+.login:not([hidden]) .login-card { animation: loginIn .6s cubic-bezier(.22, 1, .36, 1) both; }
+@keyframes loginIn { from { opacity: 0; transform: translateY(14px) scale(.985); } }
+#app:not([hidden]) { animation: appIn .4s ease backwards; }
+@keyframes appIn { from { opacity: 0; } }
+
+/* ---- 数据进场：切到某个标签页（或首次加载）时，进度条 / 额度条 / 横条从左长出来，柱子依次升起。
+   .anim-in 由 app.js 加上、1.1 秒后去掉，之后搜索 / 筛选的重画不会重放；下钻后的新柱子用 .drill.fresh。 */
+@keyframes growX { from { clip-path: inset(0 100% 0 0 round 99px); } to { clip-path: inset(0 0 0 0 round 99px); } }
+@keyframes colIn { from { opacity: 0; transform: translateY(10px); } }
+@keyframes riseY { from { transform: scaleY(0); } }
+.anim-in :is(.bar > i, .limit-track i, .hbar-track b, .ad-cycle-bar i),
+:is(#acct-detail, #txn-detail).open :is(.limit-track i, .ad-cycle-bar i) { animation: growX .8s cubic-bezier(.22, 1, .36, 1) .08s both; }
+.anim-in :is(.cat-stack, .mix) { animation: growX .75s cubic-bezier(.22, 1, .36, 1) both; }
+:is(.anim-in, .drill.fresh) .chart .col > :is(.seg-rect, .val) {
+  animation: colIn .5s cubic-bezier(.22, 1, .36, 1) both; animation-delay: min(calc(var(--i, 0) * 24ms), 420ms);
+}
+.anim-in .chart .rise {
+  transform-box: fill-box; transform-origin: 50% 100%;
+  animation: riseY .6s cubic-bezier(.22, 1, .36, 1) both; animation-delay: min(calc(var(--i, 0) * 35ms), 420ms);
+}
+.anim-in .chart .day-cell { animation: appIn .6s ease both; }
+
+/* 减少动态效果：上面那条全局规则把时长压到 0，这里再把错峰的延迟也清掉，免得元素先隐身再突然出现 */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-delay: 0s !important; }
+  details::details-content { transition: none !important; }
+}
