@@ -2454,3 +2454,8 @@ details[open]:not(#benefit-editor) > summary::before { transform: rotate(90deg);
   html[lang="en"] .tabs { gap: 16px; overflow-x: auto; overscroll-behavior-x: contain; }
   html[lang="en"] .tabs button { flex: none; font-size: 13.5px; }
 }
+/* 下季轮换预告：虚线左边框 + 金色标签，和进行中的进度卡区分 */
+.benefit.auto.upcoming { border-left-style: dashed; }
+.benefit.upcoming .nums { margin-top: 10px; }
+.benefit.upcoming .nums .left { color: var(--gold); }
+.tag.next-tag { color: var(--gold); border-color: color-mix(in srgb, var(--gold) 40%, transparent); }

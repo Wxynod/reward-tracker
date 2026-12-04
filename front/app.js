@@ -515,12 +515,29 @@ function rotationCards(today) {
     const product = R.PRODUCTS[pk];
     if (!product) continue;
     for (const r of product.rules) {
-      if (!r.rotation || today < r.from || today > r.to) continue;
+      if (!r.rotation || today > r.to) continue;
+      // 下季预告：生效前一个月起就显示（类别、激活开放日、截止日），生效后换成进度卡
+      const upcoming = today < r.from;
+      if (upcoming && today < RT_UTIL.addDays(r.from, -31)) continue;
       const hit = (state.earn.rotations || []).find((x) => x.account_id === a.id && x.title === r.rotation.title);
-      shown.push({ a, product, r, used: hit ? hit.used : 0 });
+      shown.push({ a, product, r, upcoming, used: hit ? hit.used : 0 });
     }
   }
-  return shown.map(({ a, product, r, used }) => {
+  const mdOf = (s) => `${+s.slice(5, 7)}/${+s.slice(8)}`;
+  return shown.map(({ a, product, r, upcoming, used }) => {
+    if (upcoming) {
+      const act = r.rotation.activateFrom;
+      const actTxt = act && today < act ? `${mdOf(act)} 起可激活，${mdOf(r.rotation.activateBy)} 截止` : `可以激活了，${mdOf(r.rotation.activateBy)} 截止`;
+      return `<div class="card benefit auto upcoming">
+      <div class="benefit-head">
+        <h3>${esc(product.name)} · ${esc(r.rotation.title)}</h3>
+        <span class="tag auto-tag next-tag">下季预告</span>
+      </div>
+      <div class="meta">${esc(cardNameMask(a))} · ${esc(r.from)} 至 ${esc(r.to)} · 合计 ${fmt(r.cap)}</div>
+      <div class="nums"><span>${mdOf(r.from)} 起生效</span><span class="left">${actTxt}</span></div>
+      <ul class="rotation-items">${r.rotation.items.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>
+    </div>`;
+    }
     const pct = Math.min(100, (used / r.cap) * 100);
     const done = used >= r.cap;
     const daysLeft = Math.ceil((new Date(r.to) - new Date(today)) / 864e5);

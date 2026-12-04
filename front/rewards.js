@@ -65,6 +65,18 @@
   const isAnnualFee = (t) => ANNUAL_FEE.test(`${t.name || ""} ${t.merchant || ""} ${t.detail?.original_description || ""}`);
   const isBenefitCredit = (t) => t.amount < 0 && BENEFIT_CREDIT.test(`${t.name || ""} ${t.merchant || ""}`);
 
+  // Chase「Top / Select Streaming Services」历次名单（2019–2025 各季条款 + 2027 Q1 公布信息）。
+  // Apple Music / Apple TV+ 扣款都是 APPLE.COM/BILL，和 iCloud、App Store 分不开，不自动算；需要时在编辑模式里按商户记住倍数
+  const STREAMING_SELECT = new RegExp([
+    "netflix", "disney\\s*(?:\\+|plus)", "\\bhulu\\b", "\\bhbo\\s*max\\b", "hbomax", "\\bmax\\.com\\b", "\\bmax\\s+streaming\\b",
+    "youtube\\s*(?:tv|premium|music)", "google\\s*\\*\\s*youtube", "spotify", "peacock", "paramount\\s*(?:\\+|plus)",
+    "espn\\s*(?:\\+|plus)", "sling\\s*(?:tv|\\.com)", "fubo", "sirius\\s*xm", "pandora(?!\\s*(?:jewel|charm|store))",
+    "\\bvudu\\b", "fandango\\s*at\\s*home", "\\bstarz\\b", "showtime",
+  ].join("|"), "i");
+
+  // Chase 轮换「超市」不含 Walmart、Target（含 Walmart Supercenter 这类按 5411 记账的门店）
+  const WALMART_TARGET = /\bwal[- ]?mart\b|\bwm\s+super|\btarget\b/i;
+
   // 不产生积分的交易（还款、转账、利息、费用）
   const NO_EARN_PRIMARY = new Set(["LOAN_PAYMENTS", "TRANSFER_IN", "TRANSFER_OUT", "BANK_FEES", "INCOME"]);
 
@@ -98,10 +110,17 @@
           rotation: { title: "2026 Q3 5% 轮换", items: ["加油站和电动车充电", "公共交通", "部分现场娱乐", "United Way 捐款"], activateBy: "2026-09-14" } },
         // 2026 年 Q4（10–12 月）：超市 5x（1+4），餐饮 7x（1+4+2）；轮换额度合计 $1,500，用满后超市 1x、餐饮 3x
         { cats: ["grocery", "dining"], rate: 5, rates: { dining: 7 }, after: { dining: 3 }, cap: 1500,
-          merchants: /american red cross|redcross/i,
+          merchants: /american red cross|redcross/i, exclude: WALMART_TARGET,
           from: "2026-10-01", to: "2026-12-31", note: "Q4 轮换",
           rotation: { title: "2026 Q4 5% 轮换", activateBy: "2026-12-14",
             items: ["餐厅（含外卖），合计 7x = 1 + 4 + 日常餐饮 2", "超市（不含 Walmart、Target），5x", "American Red Cross 捐款，5x"] } },
+        // 2027 年 Q1（1–3 月，美东 1/1 生效）：超市（不含 Walmart、Target）+ 指定流媒体，5x（1+4），合计 $1,500；用满后 1x
+        // 流媒体按商户名单认定，不按 MCC：MCC 4899 混着有线电视 / 卫星电视，5815–5818 混着 App Store、游戏，都不算
+        { cats: ["grocery"], rate: 5, cap: 1500,
+          merchants: STREAMING_SELECT, merchantLabel: "流媒体", exclude: WALMART_TARGET,
+          from: "2027-01-01", to: "2027-03-31", note: "Q1 轮换",
+          rotation: { title: "2027 Q1 5% 轮换", activateFrom: "2026-12-15", activateBy: "2027-03-14",
+            items: ["超市（不含 Walmart、Target），5x", "指定流媒体（Netflix、Disney+、Hulu、Max、YouTube TV / Premium、Spotify 等），5x"] } },
         { cats: ["dining", "drugstore"], rate: 3 },
       ] },
     chase_other: { name: "Chase 其他卡", issuer: "Chase", program: "chase_ur", match: null, base: 1, rules: [] },
@@ -355,7 +374,9 @@
           }
           if (!done) {
             product.rules.forEach((r, i) => {
-              if (done || !(catMatches(r.cats, cat) || (r.merchants && r.merchants.test(`${t.merchant || ""} ${t.name || ""}`)))) return;
+              const byCat = catMatches(r.cats, cat);
+              if (done || !(byCat || (r.merchants && r.merchants.test(`${t.merchant || ""} ${t.name || ""}`)))) return;
+              if (r.exclude && r.exclude.test(`${t.merchant || ""} ${t.name || ""}`)) return;
               if (r.quarters && !r.quarters.includes(periodKey(t.date, "quarter"))) return;
               if (r.from && t.date < r.from) return;
               if (r.to && t.date > r.to) return;
@@ -372,7 +393,7 @@
               } else {
                 rate = full;
               }
-              source = `${catLabel(cat)} ${fmtRate(full, unit)}${r.note ? " · " + r.note : ""}`;
+              source = `${!byCat && r.merchantLabel ? r.merchantLabel : catLabel(cat)} ${fmtRate(full, unit)}${r.note ? " · " + r.note : ""}`;
               done = true;
             });
           }

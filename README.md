@@ -139,6 +139,8 @@ The rewards engine is `front/rewards.js`.
    - bonus categories with a fallback base rate
    - **caps**, e.g. Freedom Flex 5% up to $1,500 per quarter, then 1x
    - **date-bounded rules** with `from`/`to`, which is how quarterly rotations are added
+   - **merchant lists** (`merchants`) for categories the issuer defines by merchant rather than MCC, such as Chase's select streaming services, plus **exclusions** (`exclude`, e.g. Walmart and Target for rotating grocery)
+   - a rotation shows up on the Benefits tab as a *next quarter* preview a month before it starts, with its activation window
    - **stacked rates** ("7x = 1 base + 4 + 2 everyday dining")
    - "top category of the month" logic for Custom Cash
 4. Refunds give points back. Payments, transfers, benefit credits and annual fees earn **0**.
@@ -225,7 +227,7 @@ Every route except `/api/login` requires `Authorization: Bearer <session token>`
 | `acct.js` | Account detail sheet |
 | `calendar.js` | Billing calendar |
 
-All script and style tags carry a `?v=YYYYMMDDx` query for cache busting (currently `20261204a`). Bump it on every frontend change.
+All script and style tags carry a `?v=YYYYMMDDx` query for cache busting (currently `20261204b`). Bump it on every frontend change.
 
 ---
 
