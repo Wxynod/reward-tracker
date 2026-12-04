@@ -143,7 +143,7 @@
       <span class="ag-face">${RT_CARDS.face(a, "sm")}</span>
       <span class="ag-main">
         <span class="ag-top"><span class="ag-kind ${e.kind}">${KIND[e.kind][1]}${e.est ? " · 预计" : ""}</span><span class="ag-when">${md(e.date)} · ${when}</span></span>
-        <b class="ag-name">${esc(cardName(a))}${a.mask ? ` <small>··${esc(a.mask)}</small>` : ""}</b>
+        <b class="ag-name">${esc(cardName(a))}${a.mask ? `&nbsp;<small>··${esc(a.mask)}</small>` : ""}</b>
         ${body}
         <button class="ag-open" data-open-acct="${esc(a.id)}">账户详情 ›</button>
       </span>

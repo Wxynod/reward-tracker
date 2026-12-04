@@ -213,7 +213,7 @@
       <div class="fp-panel" role="dialog" aria-modal="true" aria-label="选择卡面">
         <div class="d-grab" aria-hidden="true"><span></span></div>
         <header class="fp-head">
-          <div><h3>选择卡面</h3><p>${esc(cardName(a))}${a.mask ? " ··" + esc(a.mask) : ""} · ${esc(a.institution)}</p></div>
+          <div><h3>选择卡面</h3><p>${esc(cardName(a))}${a.mask ? "\u00a0··" + esc(a.mask) : ""} · ${esc(a.institution)}</p></div>
           <button class="d-btn close" data-fp-close aria-label="关闭"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
         </header>
         <div class="fp-preview">${face(a, "lg")}</div>
@@ -278,7 +278,7 @@
   function cardLabel(o) {
     const a = acctOf(o?.value);
     // 真实卡名 / 机构用 Instrument Serif（.cname / .cinst）；「全部卡片」这类会翻译的选项保持正文字体
-    return a ? `<b class="cname">${esc(cardName(a))}${a.mask ? ` <small>··${esc(a.mask)}</small>` : ""}</b><small class="cinst">${esc(a.institution)}</small>` : `<b>${String(o?.textContent || "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]))}</b>`;
+    return a ? `<b class="cname">${esc(cardName(a))}${a.mask ? `&nbsp;<small>··${esc(a.mask)}</small>` : ""}</b><small class="cinst">${esc(a.institution)}</small>` : `<b>${String(o?.textContent || "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]))}</b>`;
   }
   window.RT_SELECT?.kind("card", {
     cls: "csel-card",

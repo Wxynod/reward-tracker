@@ -42,7 +42,7 @@
       `${a.institution}|${a.name}|${a.mask}`.localeCompare(`${b.institution}|${b.name}|${b.mask}`));
     return list.map((a, i) => ({
       id: a.id, a,
-      label: `${R.PRODUCTS[productOf(a)]?.name || a.name}${a.mask ? " ··" + a.mask : ""}`,
+      label: `${R.PRODUCTS[productOf(a)]?.name || a.name}${a.mask ? "\u00a0··" + a.mask : ""}`,
       color: i < 8 ? CAT_COLORS[i] : OTHER_COLOR,
     }));
   }

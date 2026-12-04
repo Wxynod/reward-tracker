@@ -29,7 +29,7 @@
     const hero = `<div class="ad-hero">
         <div class="ad-stage">${RT_CARDS.face(a, "lg")}</div>
         <div class="ad-id">
-          <h3 id="ad-title">${esc(cardName(a))}${a.mask ? ` <span>··${esc(a.mask)}</span>` : ""}</h3>
+          <h3 id="ad-title">${esc(cardName(a))}${a.mask ? `&nbsp;<span>··${esc(a.mask)}</span>` : ""}</h3>
           <p>${regionTag(a.region)}${esc(a.institution)} · ${esc(SUB[a.subtype] || a.subtype || a.type)}${a.official_name && a.official_name !== cardName(a) ? ` · ${esc(a.official_name)}` : ""}</p>
           <button class="btn small ad-face-btn ${faceOpen ? "on" : ""}" data-ad-face>
             <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="2.5" y="5.5" width="19" height="13" rx="2.2"/><path d="M2.5 10h19M6 15h4"/></svg>

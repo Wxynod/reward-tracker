@@ -105,7 +105,7 @@
     "未识别卡型": "Unknown card", "连接信用卡后，这里会按积分计划汇总。": "Link a credit card to see points by program.",
     "还没有信用卡账户": "No credit card accounts yet", "不计积分": "No points",
     // 交易页
-    "支出": "Spent", "退款 / 还款": "Refunds / payments", "笔数": "Count", "全部卡片": "All cards", "任意卡片": "Any card",
+    "支出": "Spent", "退款 / 还款": "Credits", "笔数": "Count", "全部卡片": "All cards", "任意卡片": "Any card",
     "没有符合条件的交易": "No matching transactions", "未知账户": "Unknown account",
     "还没有连接银行。点击右上角「设置」→「连接银行」开始。": "No banks linked yet. Open Settings → “Link bank” at the top right to start.",
     "还没有连接银行。点击右上角「连接银行」开始。": "No banks linked yet. Click “Link bank” at the top right to start.",
@@ -128,7 +128,7 @@
     "年费，不计积分": "Annual fee, no points", "年费退回，不扣积分": "Annual fee refund, no points deducted",
     // 账户页
     "断开": "Unlink", "账单日历": "Billing calendar", "出账日 · 还款日": "Closing · due dates",
-    "下个出账": "Next closing", "下个还款": "Next due", "下个年费": "Next annual fee",
+    "下个出账": "Next closing", "下个还款": "Next due", "下个年费": "Annual fee",
     "授权账单信息": "Authorize statement data", "还没有连接银行": "No banks linked yet",
     "授权后可自动获取账单日、还款日、最低还款和 APR": "Authorize to get closing day, due date, minimum payment and APR automatically",
     "这张卡没有固定额度（签账卡）或银行没有提供额度。": "This card has no preset limit (charge card) or the bank didn’t provide one.",
@@ -196,7 +196,7 @@
     "「选择时间」可直接跳到任一年、季度、月或周": "“Pick period” jumps to any year, quarter, month or week",
     // 导航 / 无障碍
     "上一笔": "Previous", "下一笔": "Next", "上一笔（←）": "Previous (←)", "下一笔（→）": "Next (→)", "上一个账户": "Previous account", "下一个账户": "Next account",
-    "搜索商户 / 描述": "Search merchant / description", "消费": "Spend", "输入总积分": "Total points",
+    "搜索商户 / 描述": "Search merchants", "消费": "Spend", "输入总积分": "Total points",
     "Statement closing date：每月几号出账单": "Statement closing date: the day of the month the statement is cut",
     "上个月": "Previous month", "下个月": "Next month", "关闭": "Close", "关闭（Esc）": "Close (Esc)", "向左滚动": "Scroll left", "向右滚动": "Scroll right",
     "收起": "Less", "更多": "More", "查看": "View", "点": "pts", "笔": "txns",

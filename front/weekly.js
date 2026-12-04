@@ -123,7 +123,7 @@
   function mselLabel(sel, all) {
     if (!sel.length) return `<b>${L("未选卡片", "No cards")}</b><small>${L("至少选一张", "Pick at least one")}</small>`;
     if (sel.length === all.length) return `<b>${L("全部卡片", "All cards")}</b><small>${all.length} ${L("张", all.length === 1 ? "card" : "cards")}</small>`;
-    if (sel.length === 1) { const a = sel[0]; return `<b class="cname">${esc(cardName(a))}${a.mask ? ` <small>··${esc(a.mask)}</small>` : ""}</b><small class="cinst">${esc(a.institution)}</small>`; }
+    if (sel.length === 1) { const a = sel[0]; return `<b class="cname">${esc(cardName(a))}${a.mask ? `&nbsp;<small>··${esc(a.mask)}</small>` : ""}</b><small class="cinst">${esc(a.institution)}</small>`; }
     return `<b>${sel.length} ${L("张卡", "cards")}</b><small class="cinst">${sel.slice(0, 3).map((a) => esc(cardName(a))).join(", ")}${sel.length > 3 ? "…" : ""}</small>`;
   }
   function mselFaces(sel) {
@@ -150,7 +150,7 @@
           <button type="button" class="msel-opt${ex.has(a.id) ? "" : " on"}" role="option" aria-selected="${!ex.has(a.id)}" data-msel-id="${esc(a.id)}" style="--i:${i}">
             <span class="msel-check" aria-hidden="true"><svg viewBox="0 0 16 16"><path d="M3.5 8.5 6.5 11.5 12.5 4.5"/></svg></span>
             ${RT_CARDS.face(a, "xs")}
-            <span class="msel-name"><b class="cname">${esc(cardName(a))}${a.mask ? ` <small>··${esc(a.mask)}</small>` : ""}</b><small class="cinst">${esc(a.institution)}</small></span>
+            <span class="msel-name"><b class="cname">${esc(cardName(a))}${a.mask ? `&nbsp;<small>··${esc(a.mask)}</small>` : ""}</b><small class="cinst">${esc(a.institution)}</small></span>
           </button>`).join("")}
         </div>
       </div>

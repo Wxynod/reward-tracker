@@ -2424,10 +2424,14 @@ details[open]:not(#benefit-editor) > summary::before { transform: rotate(90deg);
   html:not([lang="en"]) .actions .btn { padding: 6px 9px; }
   html:not([lang="en"]) .actions .btn.icon { padding: 6px 7px; }
 }
-/* ---- 窄屏（≤420px）：Amex HK 加赏卡的两个数字换到下一行，卡名不再被挤成一列 */
-@media (max-width: 420px) {
-  .hkt-head { flex-wrap: wrap; row-gap: 8px; }
-  .hkt-nums { flex-basis: 100%; justify-content: flex-start; gap: 28px; text-align: left; }
+/* ---- 手机（≤560px）：Amex HK 加赏卡改成两行网格：卡面 + 卡名一行，两个加赏数字各占半行；
+   卡名、机构名各自一行不折断（不靠 flex 换行，Safari / Chrome 表现一致） */
+@media (max-width: 560px) {
+  .hkt-card { padding: 14px 16px; }
+  .hkt-head { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 12px; row-gap: 10px; align-items: center; }
+  .hkt-title .meta { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .hkt-nums { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 1fr; gap: 12px; text-align: left; }
+  .hkt-nums small { letter-spacing: .02em; }
 }
 @media (max-width: 560px) {
   /* 标签太多时在名字下方自行换行，不再顶到右侧金额 */
@@ -2445,8 +2449,8 @@ details[open]:not(#benefit-editor) > summary::before { transform: rotate(90deg);
    整页放不下时（小屏 / 横屏）整个面板上下滑动 */
 @media (max-width: 640px) {
   .cal-body { overflow-y: auto; overscroll-behavior: contain; }
-  .cal-wrapx { display: flex; flex-direction: column; flex: none; }
-  .cal-left, .cal-agenda { flex: none; }
+  .cal-wrapx { display: flex; flex-direction: column; flex: none; align-items: stretch; }
+  .cal-left, .cal-agenda { flex: none; width: 100%; min-width: 0; }
   .cal-grid { flex: none; grid-auto-rows: minmax(44px, auto); }
 }
 /* 英文标签更长：窄屏时留出最小间距，放不下就横向滑动（不显示滚动条），不再挤成一串 */
@@ -2459,3 +2463,20 @@ details[open]:not(#benefit-editor) > summary::before { transform: rotate(90deg);
 .benefit.upcoming .nums { margin-top: 10px; }
 .benefit.upcoming .nums .left { color: var(--gold); }
 .tag.next-tag { color: var(--gold); border-color: color-mix(in srgb, var(--gold) 40%, transparent); }
+
+/* ---- 手机巡检集中修正（≤560px） */
+@media (max-width: 560px) {
+  /* 本月各卡：机构名 + 尾号单独一行，不拆开 */
+  .er-title .er-inst { display: block; }
+  .er-title .er-sep { display: none; }
+  /* 账户页机构名（American Express HK 等）允许换行，不再被省略号截掉 */
+  .inst-head h3 .inst-name { white-space: normal; overflow: visible; text-overflow: clip; line-height: 1.15; }
+  /* 分类 × 时间：四个季度 + 合计在手机宽度内放得下，类目名可换行 */
+  .matrix { font-size: 11px; border-spacing: 2px; }
+  .matrix th { padding: 2px 3px; }
+  .matrix tbody th { white-space: normal; line-height: 1.25; min-width: 70px; }
+  .matrix tbody th i { margin-right: 4px; }
+  .matrix td { min-width: 32px; padding: 5px 2px; }
+  /* 消费日历：26 周整体缩放到卡片宽度，最近几周不再被裁掉 */
+  .cal { min-width: 0; }
+}

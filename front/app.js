@@ -373,7 +373,7 @@ function cardName(a) {
   }
   return full.name;
 }
-const cardNameMask = (a) => (a ? `${cardName(a)}${a.mask ? " ··" + a.mask : ""}` : "");
+const cardNameMask = (a) => (a ? `${cardName(a)}${a.mask ? "\u00a0··" + a.mask : ""}` : "");
 const acctLabel = (a) => (a ? `${a.institution} · ${cardNameMask(a)}` : "未知账户");
 const WEEK = ["日", "一", "二", "三", "四", "五", "六"];
 
@@ -655,7 +655,7 @@ function renderAccounts() {
         return `
         <div class="acct${["credit", "depository", "investment"].includes(a.type) ? " has-face" : ""}" data-acct="${esc(a.id)}" tabindex="0" role="button" aria-label="查看 ${esc(name)} 的账户详情">
           ${["credit", "depository", "investment"].includes(a.type) ? `<span class="acct-face">${RT_CARDS.face(state.accounts[a.id] || a, "sm")}</span>` : ""}
-          <div class="acct-info"><div class="acct-name">${esc(name)}${a.mask ? ` <span class="mask">··${esc(a.mask)}</span>` : ""}</div><div class="meta">${esc(sub)}</div>${dueChip(state.accounts[a.id] || a)}</div>
+          <div class="acct-info"><div class="acct-name">${esc(name)}${a.mask ? `&nbsp;<span class="mask">··${esc(a.mask)}</span>` : ""}</div><div class="meta">${esc(sub)}</div>${dueChip(state.accounts[a.id] || a)}</div>
           <div class="acct-amt">
             <div>${a.balance_current != null ? esc(balanceText(a)) : "—"}</div>
             ${usdLine(a, a.balance_current)}
@@ -803,7 +803,7 @@ function renderHkTracker() {
     return `<div class="card hkt-card">
       <div class="hkt-head">
         ${acct ? `<span class="hkt-face">${RT_CARDS.face(acct, "sm")}</span>` : ""}
-        <div class="hkt-title"><h3>${NAMES[k]}</h3><span class="meta">American Express HK${c.tail ? ` ··${esc(c.tail)}` : ""}</span></div>
+        <div class="hkt-title"><h3>${NAMES[k]}</h3><span class="meta">American Express HK${c.tail ? `\u00a0··${esc(c.tail)}` : ""}</span></div>
         <div class="hkt-nums">
           ${mPts != null ? `<div><small>本月加赏</small><b>${pts(mPts)}<i>分</i></b></div>` : ""}
           <div><small>本季加赏</small><b>${pts(qPts)}<i>分</i></b></div>
@@ -865,7 +865,7 @@ function renderRewards() {
   const unknown = creditAccounts().filter((a) => /_other$/.test(productOf(a) || ""));
   $("#r-unknown").innerHTML = unknown.length ? `<div class="unknown-bar">
       <b>${unknown.length} 张卡没认出卡型</b>，暂按 1x 计算。银行给的账户名太笼统时需要手动选一下：
-      ${unknown.map((a) => `<label class="unknown-row"><span>${esc(a.institution)} · ${esc(a.name)}${a.mask ? " ··" + esc(a.mask) : ""}</span>
+      ${unknown.map((a) => `<label class="unknown-row"><span>${esc(a.institution)} · ${esc(a.name)}${a.mask ? "\u00a0··" + esc(a.mask) : ""}</span>
         <select data-map="${esc(a.id)}" aria-label="卡型"><option value="">不计积分</option>${productOptions(productOf(a))}</select></label>`).join("")}
     </div>` : "";
 
@@ -910,7 +910,7 @@ function renderRewards() {
     return `<div class="earn-row">
       <button class="row-face" data-face-acct="${esc(c.a.id)}" title="更换卡面">${RT_CARDS.face(c.a, "xs")}</button>
       <div class="er-main">
-        <div class="er-title">${esc(R.PRODUCTS[c.pk].name)}${/_other$/.test(c.pk) ? '<span class="tag warn-tag">未识别卡型</span>' : ""}<span class="meta"> · ${esc(c.a.institution)}${c.a.mask ? " ··" + esc(c.a.mask) : ""}</span></div>
+        <div class="er-title">${esc(R.PRODUCTS[c.pk].name)}${/_other$/.test(c.pk) ? '<span class="tag warn-tag">未识别卡型</span>' : ""}<span class="meta er-inst"><span class="er-sep"> · </span>${esc(c.a.institution)}${c.a.mask ? "\u00a0··" + esc(c.a.mask) : ""}</span></div>
         <div class="chips">${chips || '<span class="meta">本月暂无消费</span>'}</div>
       </div>
       <div class="er-num">
