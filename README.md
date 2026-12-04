@@ -26,7 +26,7 @@ The **points trend** chart drills down from all time to year, quarter, month and
 
 ![Points trend](docs/screenshots/02-points-trend.png)
 
-**This month by card** shows each card's points, spend, average multiplier and the categories that earned them.
+**This month by card** lists the cards that earned points this month, with each card's points, spend, average multiplier and the categories that earned them.
 
 ![This month by card](docs/screenshots/03-points-by-card.png)
 
@@ -282,7 +282,7 @@ Every route except `/api/login` needs `Authorization: Bearer <session token>`. T
 | `calendar.js` | Billing calendar |
 | `push.js`, `sw.js` | Notification switch and the service worker that shows the notification (no offline cache) |
 
-All script and style tags carry a `?v=YYYYMMDDx` query for cache busting (currently `20261204b`). Bump it on every frontend change.
+All script and style tags carry a `?v=YYYYMMDDx` query for cache busting (currently `20261204c`). Bump it on every frontend change.
 
 ### Scripts (`scripts/`)
 | File | Role |

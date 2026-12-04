@@ -294,7 +294,7 @@
     "餐厅（含外卖），合计 7x = 1 + 4 + 日常餐饮 2": "Restaurants (incl. delivery), 7x total = 1 + 4 + everyday dining 2",
     "超市（不含 Walmart、Target），5x": "Grocery stores (excl. Walmart, Target), 5x", "American Red Cross 捐款，5x": "American Red Cross donations, 5x",
     "指定流媒体（Netflix、Disney+、Hulu、Max、YouTube TV / Premium、Spotify 等），5x": "Select streaming (Netflix, Disney+, Hulu, Max, YouTube TV / Premium, Spotify, etc.), 5x",
-    "下季预告": "Next quarter", "United Way 捐款": "United Way donations", "轮换": "rotation", "5% 轮换": "5% rotation",
+    "下季预告": "Next quarter", "本月还没有积分入账": "No points earned this month yet.", "United Way 捐款": "United Way donations", "轮换": "rotation", "5% 轮换": "5% rotation",
     "Chase 其他卡": "Other Chase card", "Citi 其他卡": "Other Citi card", "Amex 其他卡": "Other Amex card", "Barclays 其他卡": "Other Barclays card",
     // MCC 组（detail.js）
     "航空公司": "Airline", "租车公司": "Car rental", "通勤交通": "Commuter transport", "铁路客运": "Passenger rail", "出租车 / 网约车": "Taxi / rideshare",

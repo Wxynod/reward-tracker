@@ -899,7 +899,9 @@ function renderRewards() {
   renderPointsPeriods(groups);
   renderPointsDrill(groups);
 
-  const rows = Object.values(cards).sort((x, y) => y.earned - x.earned || y.spend - x.spend);
+  // 只列本月有积分入账的卡（退款冲减成负数也算）；没有入账的卡不占位置
+  const rows = Object.values(cards).filter((c) => Math.abs(c.earned) >= 0.005)
+    .sort((x, y) => y.earned - x.earned || y.spend - x.spend);
   $("#card-earn").innerHTML = rows.length ? `<div class="card earn-table">${rows.map((c) => {
     const p = R.PROGRAMS[c.prog];
     const eff = c.spend > 0 ? (c.earned / c.spend) * (p.unit === "cash" ? 100 : 1) : 0;
@@ -916,7 +918,7 @@ function renderRewards() {
         <div class="meta">消费 ${fmt(c.spend)}${c.spend > 0 ? ` · 平均 ${esc(R.fmtRate(eff, p.unit))}` : ""}</div>
       </div>
     </div>`;
-  }).join("")}</div>` : "";
+  }).join("")}</div>` : `<div class="empty">本月还没有积分入账</div>`;
 }
 
 function productOptions(sel) {
