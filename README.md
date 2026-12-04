@@ -282,7 +282,7 @@ Every route except `/api/login` needs `Authorization: Bearer <session token>`. T
 | `calendar.js` | Billing calendar |
 | `push.js`, `sw.js` | Notification switch and the service worker that shows the notification (no offline cache) |
 
-All script and style tags carry a `?v=YYYYMMDDx` query for cache busting (currently `20261204d`). Bump it on every frontend change.
+All script and style tags carry a `?v=YYYYMMDDx` query for cache busting (currently `20261204e`). Bump it on every frontend change.
 
 ### Scripts (`scripts/`)
 | File | Role |
