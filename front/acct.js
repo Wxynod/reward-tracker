@@ -154,7 +154,7 @@
     const kind = isCredit ? `<section class="ad-sec">
         <h4>卡型与积分</h4>
         <label class="ad-field">卡型
-          <select data-map="${esc(a.id)}"><option value="">不计积分</option>${productOptions(pk)}</select>
+          <select data-map="${esc(a.id)}" aria-label="卡型"><option value="">不计积分</option>${productOptions(pk)}</select>
           <small>${product?.noEarn ? esc(product.note || "本站不估算这张卡的积分") : prog ? `${esc(prog.name)} · 基础 ${esc(R.fmtRate(product.base, prog.unit))}` : "选择卡型后按对应倍数估算积分"}</small>
         </label>
         ${(() => {

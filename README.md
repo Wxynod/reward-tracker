@@ -217,14 +217,15 @@ Every route except `/api/login` requires `Authorization: Bearer <session token>`
 | `rewards.js` | Programs, card products, earn rules, points engine |
 | `icons.js` | 35+ category icons and MCC/PFC → category mapping |
 | `brands.js` | Merchant → domain mapping and Brandfetch logo/search |
-| `cards.js` | Card-face styles, art library, face chooser, photo processing, custom card selects |
+| `select.js` | Unified dropdown that replaces every native `<select>`, month and date picker: popover on desktop, bottom sheet on phones, full keyboard support |
+| `cards.js` | Card-face styles, art library, face chooser, photo processing; registers the card-face dropdown style with `select.js` |
 | `drill.js` | Reusable drill-down bar chart with breadcrumbs and period picker |
 | `analytics.js` | Analytics tab |
 | `detail.js` | Transaction detail sheet |
 | `acct.js` | Account detail sheet |
 | `calendar.js` | Billing calendar |
 
-All script and style tags carry a `?v=YYYYMMDDx` query for cache busting (currently `20261202a`). Bump it on every frontend change.
+All script and style tags carry a `?v=YYYYMMDDx` query for cache busting (currently `20261204a`). Bump it on every frontend change.
 
 ---
 

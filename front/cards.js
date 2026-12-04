@@ -270,56 +270,34 @@
   }
 
   // ------------------------------------------------------------ 带卡面的下拉选择器
-  // 把 <select data-cardselect>（选项 value 为账户 id，空值为「全部」）换成自绘的按钮 + 菜单；原 select 保留，值和事件照常
-  function enhanceAll(root = document) {
-    root.querySelectorAll("select[data-cardselect]").forEach(enhance);
+  // <select data-cardselect>（选项 value 为账户 id，空值为「全部」）用 select.js 的统一下拉，这里只提供带卡面的外观
+  // cards.js 比 app.js 先加载：state 还不存在时先画成普通文字，app.js 首次 render() 时再补上卡面
+  const acctOf = (v) => { try { return state.accounts[v]; } catch { return undefined; } };
+  const ready = () => { try { return !!state; } catch { return false; } };
+  function optionFace(v, size) { return !ready() ? "" : v ? face(acctOf(v) || { id: v }, size) : face(null, size); }
+  function cardLabel(o) {
+    const a = acctOf(o?.value);
+    // 真实卡名 / 机构用 Instrument Serif（.cname / .cinst）；「全部卡片」这类会翻译的选项保持正文字体
+    return a ? `<b class="cname">${esc(cardName(a))}${a.mask ? ` <small>··${esc(a.mask)}</small>` : ""}</b><small class="cinst">${esc(a.institution)}</small>` : `<b>${String(o?.textContent || "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]))}</b>`;
   }
-  function optionFace(v, size) { return v ? face(state.accounts[v] || { id: v }, size) : face(null, size); }
-  function enhance(sel) {
-    let wrap = sel.nextElementSibling?.classList?.contains("csel") ? sel.nextElementSibling : null;
-    if (!wrap) {
-      wrap = document.createElement("span");
-      wrap.className = "csel";
-      sel.after(wrap);
-      sel.classList.add("csel-native");
-      wrap.addEventListener("click", (e) => {
-        const opt = e.target.closest("[data-v]");
-        if (opt) {
-          sel.value = opt.dataset.v;
-          sel.dispatchEvent(new Event("input", { bubbles: true }));
-          sel.dispatchEvent(new Event("change", { bubbles: true }));
-          wrap.classList.remove("open"); paint(sel, wrap); return;
-        }
-        if (e.target.closest(".csel-btn")) {
-          document.querySelectorAll(".csel.open").forEach((w) => w !== wrap && w.classList.remove("open"));
-          wrap.classList.toggle("open");
-        }
-      });
-    }
-    paint(sel, wrap);
-  }
-  function paint(sel, wrap) {
-    const opts = [...sel.options];
-    const cur = sel.selectedOptions[0] || opts[0];
-    const label = (o) => {
-      const a = state.accounts[o.value];
-      // 真实卡名 / 机构用 Instrument Serif（.cname / .cinst）；「全部卡片」这类会翻译的选项保持正文字体
-      return a ? `<b class="cname">${esc(cardName(a))}${a.mask ? ` <small>··${esc(a.mask)}</small>` : ""}</b><small class="cinst">${esc(a.institution)}</small>` : `<b>${esc(o.textContent)}</b>`;
-    };
-    wrap.innerHTML = `<button type="button" class="csel-btn">${optionFace(cur?.value, "xs")}<span class="csel-label">${cur ? label(cur) : ""}</span><svg class="caret" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m6 9 6 6 6-6"/></svg></button>
-      <div class="csel-menu" role="listbox">${opts.map((o) => `<div class="csel-opt ${o.value === sel.value ? "on" : ""}" role="option" data-v="${esc(o.value)}">${optionFace(o.value, "xs")}<span class="csel-label">${label(o)}</span></div>`).join("")}</div>`;
-  }
+  window.RT_SELECT?.kind("card", {
+    cls: "csel-card",
+    valueHTML: (sel, o) => `${optionFace(o?.value, "xs")}<span class="csel-label">${cardLabel(o)}</span>`,
+    optionHTML: (sel, o) => `${optionFace(o.value, "xs")}<span class="csel-label">${cardLabel(o)}</span>`,
+  });
+  // 卡面图片载入、账户数据更新后重画按钮
+  function enhanceAll(root = document) { window.RT_SELECT?.refresh(root); }
+
   document.addEventListener("click", (e) => {
-    if (!e.target.closest(".csel")) document.querySelectorAll(".csel.open").forEach((w) => w.classList.remove("open"));
     const f = e.target.closest("[data-face-acct]");
     if (f) { e.stopPropagation(); window.RT_ACCT ? RT_ACCT.open(f.dataset.faceAcct, { face: true }) : openPicker(f.dataset.faceAcct); }
   });
   document.addEventListener("keydown", (e) => {
     if (e.key !== "Escape") return;
-    document.querySelectorAll(".csel.open").forEach((w) => w.classList.remove("open"));
     const fp = document.getElementById("face-picker");
     if (fp && !fp.hidden) { e.stopPropagation(); closePicker(); }
   }, true);
+
 
   window.RT_CARDS = {
     face, enhanceAll, loadImages, openPicker, chooserHTML, handleChooserClick, handleChooserFile,

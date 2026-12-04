@@ -849,7 +849,7 @@ function renderRewards() {
   $("#r-unknown").innerHTML = unknown.length ? `<div class="unknown-bar">
       <b>${unknown.length} 张卡没认出卡型</b>，暂按 1x 计算。银行给的账户名太笼统时需要手动选一下：
       ${unknown.map((a) => `<label class="unknown-row"><span>${esc(a.institution)} · ${esc(a.name)}${a.mask ? " ··" + esc(a.mask) : ""}</span>
-        <select data-map="${esc(a.id)}"><option value="">不计积分</option>${productOptions(productOf(a))}</select></label>`).join("")}
+        <select data-map="${esc(a.id)}" aria-label="卡型"><option value="">不计积分</option>${productOptions(productOf(a))}</select></label>`).join("")}
     </div>` : "";
 
   $("#program-list").innerHTML = !keys.length ? `<div class="empty">连接信用卡后，这里会按积分计划汇总。</div>` : keys.map((k) => {
@@ -983,7 +983,7 @@ function renderSettings() {
     <label class="map-row">
       <span class="map-title"><button type="button" class="row-face" data-face-acct="${esc(a.id)}" title="更换卡面">${RT_CARDS.face(a, "xs")}</button>${esc(a.institution)} · ${esc(cardNameMask(a))}${cardName(a) !== a.name ? `（${esc(a.name)}）` : ""}</span>
       <span class="map-controls">
-        <select data-map="${esc(a.id)}"><option value="">不计积分</option>${productOptions(productOf(a))}</select>
+        <select data-map="${esc(a.id)}" aria-label="卡型"><option value="">不计积分</option>${productOptions(productOf(a))}</select>
       </span>
     </label>`).join("") : `<p class="hint">还没有信用卡账户</p>`;
 
@@ -1090,6 +1090,10 @@ function toggleSettings(open) {
     // 手机上面板是 fixed：贴着按钮下沿 8px 打开（刘海屏、换行后的按钮高度都不一样）
     panel.style.setProperty("--settings-top", `${Math.round(btn.getBoundingClientRect().bottom + 8)}px`);
     panel.hidden = false;
+    // 中等宽度时按钮会换到标题下方靠左，右对齐的面板会伸出屏幕左侧：往右挪回来
+    panel.style.right = "";
+    const left = panel.getBoundingClientRect().left;
+    if (left < 16) panel.style.right = `${Math.round(left - 16)}px`;
     panel.scrollTop = 0;
     void panel.offsetHeight; // 强制重排，保证过渡从收起状态开始
     panel.classList.add("open");
@@ -1279,6 +1283,8 @@ function bind() {
     $$(".tab").forEach((t) => t.classList.toggle("active", t.id === `tab-${b.dataset.tab}`));
     animateIn($(`#tab-${b.dataset.tab}`));
     placeTabInk();
+    // 窄屏英文标签栏可横向滑动：点到边缘的标签时把它滑进视野
+    b.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "smooth" });
   }));
   // 标签下划线滑动：可见、换语言、窗口变化时都重新定位
   const nav = $(".tabs");

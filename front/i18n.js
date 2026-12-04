@@ -57,7 +57,7 @@
     "通过 Plaid 连接新的美国银行或信用卡账户。": "Connect a new US bank or credit card account via Plaid.",
     "「同步」只拿 Plaid 已经缓存的数据，Plaid 一般每天去银行抓几次。刚刷的卡（Pending）没出现时，可以让 Plaid 立刻去银行抓一次。":
       "“Sync” only reads what Plaid has cached; Plaid polls banks a few times a day. If a fresh (Pending) purchase is missing, ask Plaid to fetch from the bank right now.",
-    "立刻从银行刷新": "Refresh from bank now",
+    "立刻从银行刷新": "Refresh from bank",
     "旧交易没有存 MCC。重新拉取一次全部交易即可补齐（不额外计费）。": "Older transactions were stored without MCC. Re-pulling the full history fills it in (no extra cost).",
     "重新拉取全部交易": "Re-pull all transactions",
     "· 改交易倍数或积分余额，完成后保存": "· edit multipliers or balances, then save",
@@ -88,7 +88,7 @@
     "导入中…": "Importing…", "没有新交易": "Nothing new",
     "Apple Card 连不上 Plaid。上传一份从「钱包」导出的交易 CSV，就能把它记进来：之后每次上传新的 CSV 接着记。": "Apple Card can’t be linked through Plaid. Upload a transaction CSV exported from Wallet to add it, then upload a newer CSV whenever you want to catch up.",
     "Apple Card 由 Goldman Sachs 发行，Plaid 连不上：交易来自你上传的 CSV。这样会有以下影响：": "Apple Card is issued by Goldman Sachs and Plaid can’t connect to it: transactions come from the CSV files you upload. What this means:",
-    "「同步」「立刻从银行刷新」对它没有作用；上传新的 CSV 才会更新。": " “Sync” and “Refresh from bank now” don’t affect it; it only updates when you upload a newer CSV.",
+    "「同步」「立刻从银行刷新」对它没有作用；上传新的 CSV 才会更新。": " “Sync” and “Refresh from bank” don’t affect it; it only updates when you upload a newer CSV.",
     "是已导入交易的累计，截至最后一笔交易那天；之后的消费要等下次上传。": " is the running total of imported transactions, as of the last transaction; later purchases appear after the next upload.",
     "账单日和还款日": "Closing and due dates", "按固定规则推算：每月最后一天出账，次月倒数第 5 天还款。": " follow a fixed rule: the statement closes on the last day of the month and is due on the fifth-to-last day of the next month.",
     "额度、最低还款、APR": "Credit limit, minimum payment and APR", "CSV 里没有，按卡片条款填：额度 $4,000，最低还款 $25（欠款不足 $25 时为全额），购物 APR 25.74%。": " aren’t in the CSV and follow the card terms: $4,000 limit, $25 minimum payment (the full balance when it’s under $25), 25.74% purchase APR.",
@@ -140,7 +140,7 @@
     "上次还款": "Last payment", "逾期": "Overdue", "否": "No", "是": "Yes",
     "年利率": "Rate", "计息余额": "Balance subject to APR", "本期利息": "Interest this cycle", "取现": "Cash advance", "余额转移": "Balance transfer", "优惠": "Promo",
     "本期账单周期": "Current billing cycle", "本期消费": "Cycle spend", "本期 Pending 积分": "Pending points this cycle", "平均倍数": "Avg multiplier",
-    "账单日": "Closing day", "号": "", "卡型与积分": "Card product & earning", "卡型": "Product",
+    "账单日": "Closing day", "号": "", "卡型与积分": "Card product & earning", "卡型": "Product", "月份": "Month",
     "选择卡型后按对应倍数估算积分": "Pick a product to estimate points with its multipliers",
     "手动设置 · 清空后恢复自动": "Set manually · clear to go back to auto", "未知 · 暂按月底计算": "Unknown · using month-end for now",
     "交易记录里没找到年费（可能没有年费，或扣费早于 Plaid 能拿到的 24 个月）": "No annual fee found in the history (none charged, or older than the 24 months Plaid provides)",
@@ -156,6 +156,11 @@
     "近期没有出账或还款": "No upcoming closing or due dates", "本期已刷": "Spent this cycle", "账单金额": "Statement balance",
     "按上期账单的间隔推算，以银行账单为准": "Estimated from the last statement interval; the bank statement is authoritative",
     "账户详情 ›": "Account details ›", "账单日来自上期出账日": "Closing day taken from the last statement",
+    "账单日为手动设置": "Closing day set manually", "未知账单日，暂按月底": "Closing day unknown · using month-end for now",
+    "预计": "est.", "重新连接": "Reconnect",
+    "本月还没有用这张卡吃饭，记得刷一次 $25 以上的餐厅消费。": "No dining on this card yet this month. Remember to spend $25+ at a restaurant.",
+    "这家银行还没授权账单信息。授权后会自动显示还款日、最低还款、APR，并自动设好账单日（走更新模式，不占新连接名额）。":
+      "This bank hasn't shared statement data yet. Once authorized, the due date, minimum payment and APR show up automatically and the closing day is set for you (uses update mode, so it doesn't take a new connection slot).",
     "账": "C", "还": "D", "年": "Y",
     // 交易详情
     "授权": "Authorized", "等待入账": "Awaiting posting", "已入账": "Posted", "银行处理中，金额可能还会变": "Bank still processing; the amount may change",
@@ -230,7 +235,7 @@
       "This card is issued in Hong Kong and Plaid can’t connect to it: history comes from Amex monthly statements (CSV), and new transactions are pushed by a Tampermonkey script when you open Amex online banking. What this means:",
     "不会自动同步。": "No automatic sync.",
     "「同步」「立刻从银行刷新」对它没有作用；只有打开 Amex 网银的交易页面时才会更新。":
-      " “Sync” and “Refresh from bank now” don’t affect it; it only updates when you open the Amex online banking activity page.",
+      " “Sync” and “Refresh from bank” don’t affect it; it only updates when you open the Amex online banking activity page.",
     "当前欠款": "Current balance", "当前欠款、可用额度、还款日、最低还款": "Current balance, available credit, due date and minimum payment",
     "金额以港币显示。": "Amounts are shown in HKD.",
     "美元小字和各种汇总按交易日的香港金管局 USD/HKD 收盘价换算（金管局按月公布，还没公布的近期日期先用欧洲央行当天参考价），和 Amex 实际入账汇率无关。":
@@ -251,10 +256,10 @@
     "结单不提供": "Not in statement", "近期没有": "None soon",
     "这张卡在香港发行，Plaid 连不上：账户信息和新交易在你打开汇丰网银时由 Tampermonkey 脚本推送，更早的交易来自月结单（PDF）导入。这样会有以下影响：":
       "This card is issued in Hong Kong and Plaid can’t connect to it: account details and new transactions are pushed by a Tampermonkey script when you open HSBC online banking; older transactions come from monthly statements (PDF). What this means:",
-    "「同步」「立刻从银行刷新」对它没有作用；只有打开汇丰网银时才会更新。": " “Sync” and “Refresh from bank now” don’t affect it; it only updates when you open HSBC online banking.",
+    "「同步」「立刻从银行刷新」对它没有作用；只有打开汇丰网银时才会更新。": " “Sync” and “Refresh from bank” don’t affect it; it only updates when you open HSBC online banking.",
     "（上期结欠、还款日、最低还款）取自汇丰网银；APR 网银不提供，取自最近一期结单。": " (last statement balance, due date, minimum payment) come from HSBC online banking; APR isn’t shown there, so it comes from the latest statement.",
     "「同步」「立刻从银行刷新」对它没有作用；新结单出来后，用导入脚本（scripts/import_hsbc_hk.py）再导入一次。":
-      " “Sync” and “Refresh from bank now” don’t affect it; when a new statement arrives, run the import script (scripts/import_hsbc_hk.py) again.",
+      " “Sync” and “Refresh from bank” don’t affect it; when a new statement arrives, run the import script (scripts/import_hsbc_hk.py) again.",
     "是期初结余加上已导入的全部交易，截至最近一期结单；之后的新消费不在里面。":
       " is the opening balance plus all imported transactions, as of the latest statement; newer purchases are not included.",
     "金额以人民币显示。": "Amounts are shown in RMB.",
@@ -435,6 +440,10 @@
     R("已报销 " + AMT, (_, a) => `Credited ${a}`),
     R("已到账 " + AMT, (_, a) => `${a} posted`),
     R("还差 " + AMT, (_, a) => `${a} to go`),
+    R("还差 (\\d+) 笔", (_, n) => `${plural(n, "txn")} to go`),
+    R("(\\d+) 笔 / (\\d+) 笔", (_, a, b) => `${a} / ${plural(b, "txn")}`),
+    R("关键词：(.+)", (_, k) => `keywords: ${k}`),
+    R("还没有账单信息。运行导入脚本（(\\S+)）后会显示。", (_, s) => `No statement data yet. It appears after you run the import script (${s}).`),
     R("报销最多 " + AMT, (_, a) => `up to ${a} back`),
     R("(\\$?[\\d,.]+) 拿到高于基础的倍数", (_, a) => `${a} earned above base`),
     R("(\\d+)/(\\d+) 天有消费", (_, a, b) => `spent on ${a}/${b} days`),
