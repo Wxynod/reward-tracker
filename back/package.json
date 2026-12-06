@@ -3,6 +3,7 @@
   "private": true,
   "scripts": {
     "dev": "wrangler dev",
+    "predeploy": "node -e \"try{require('fs').statSync('assets/fonts/v1/p/css/latin.css')}catch{console.error('缺少 assets/fonts：先运行 scripts/build_fonts.py 生成字体，否则部署会把线上字体删掉');process.exit(1)}\"",
     "deploy": "wrangler deploy"
   },
   "devDependencies": {

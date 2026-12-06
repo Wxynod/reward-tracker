@@ -7,7 +7,14 @@
   --seal: #a3312a;
   --jade: #2f6b55;
   --radius: 10px;
-  --font-body: "Noto Serif SC", "Songti SC", serif;
+  /* 字体（fonts/ 在 Worker 静态资源里，由 theme.js 加载；见下方「字体」一节） */
+  --serif-base: "RT Serif", "RT Serif CJK", "RT Serif CJK TC", "Songti SC", serif;
+  --sans-base: "RT Sans", "RT Sans CJK", "RT Sans CJK TC", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, sans-serif;
+  --font-serif: var(--serif-base);
+  --font-sans: var(--sans-base);
+  --font-body: var(--font-serif);
+  --font-body-display: "RT Serif Display", var(--font-body);
+  --font-mono: "RT Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, var(--font-body);
   font-family: var(--font-body);
 
   /* ---- 主题变量：白天值与原先写死的颜色完全一致；夜间值见下方 html[data-theme="dark"] */
@@ -767,8 +774,8 @@ html.d-lock, html.d-lock body { overflow: hidden; }
 .d-row small { color: var(--muted); font-size: 11px; }
 .d-row a { color: var(--blue); text-decoration: none; }
 .d-row a:hover { text-decoration: underline; }
-.d-row code, .d-raw code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 11px; background: var(--sunk); padding: 1px 5px; border-radius: 4px; word-break: break-all; }
-.d-row .mcc { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-weight: 700; background: var(--ink); color: var(--paper); border-radius: 4px; padding: 0 6px; margin-right: 4px; font-size: 12px; }
+.d-row code, .d-raw code { font-family: var(--font-mono); font-size: 11px; background: var(--sunk); padding: 1px 5px; border-radius: 4px; word-break: break-all; }
+.d-row .mcc { font-family: var(--font-mono); font-weight: 700; background: var(--ink); color: var(--paper); border-radius: 4px; padding: 0 6px; margin-right: 4px; font-size: 12px; }
 .d-row .dot { display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 6px; }
 .conf { padding: 0 6px; border-radius: 4px; font-size: 12px; background: var(--conf); }
 .conf.very_high, .conf.high { background: color-mix(in srgb, var(--jade) 14%, var(--tint)); color: var(--jade); }
@@ -787,7 +794,7 @@ html.d-lock, html.d-lock body { overflow: hidden; }
 .d-raw pre {
   margin: 6px 0 0; max-height: 260px; overflow: auto; background: var(--code-bg); color: var(--code-ink);
   border-radius: 8px; padding: 10px 12px; font-size: 11px; line-height: 1.5;
-  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-family: var(--font-mono);
 }
 
 /* 手机：底部抽屉 */
@@ -822,13 +829,13 @@ html.d-lock, html.d-lock body { overflow: hidden; }
   width: var(--w); aspect-ratio: 85.6 / 54; border-radius: calc(var(--w) * .062);
   color: var(--fg, #fff); background-size: cover; background-position: center;
   box-shadow: 0 1px 2px rgb(var(--sh2) / calc(.18 * var(--sha))), 0 4px 10px rgb(var(--sh2) / calc(.1 * var(--sha))), inset 0 0 0 1px rgba(255, 255, 255, .12);
-  font-family: "Noto Serif SC", serif; line-height: 1; vertical-align: middle;
+  font-family: var(--font-serif); line-height: 1; vertical-align: middle;
 }
 .cc-xs { --w: 38px; } .cc-sm { --w: 92px; } .cc-md { --w: 140px; width: 100%; } .cc-lg { --w: 340px; }
 @media (max-width: 420px) { .cc-lg { --w: 280px; } }
 .cc > span { position: absolute; }
 .cc-sheen { inset: 0; background: linear-gradient(120deg, rgba(255,255,255,.22) 0%, rgba(255,255,255,0) 32%, rgba(255,255,255,0) 70%, rgba(255,255,255,.08) 100%); pointer-events: none; }
-.cc-issuer { top: 9%; right: 7%; font-size: calc(var(--w) * .07); font-weight: 700; letter-spacing: .08em; opacity: .9; font-family: ui-sans-serif, system-ui, sans-serif; }
+.cc-issuer { top: 9%; right: 7%; font-size: calc(var(--w) * .07); font-weight: 700; letter-spacing: .08em; opacity: .9; font-family: var(--font-sans); }
 .cc-name { top: 9%; left: 7%; max-width: 52%; font-size: calc(var(--w) * .062); font-weight: 600; letter-spacing: .02em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; opacity: .95; }
 .cc-chip {
   left: 8%; top: 38%; width: 15%; aspect-ratio: 1.3; border-radius: calc(var(--w) * .018);
@@ -840,7 +847,7 @@ html.d-lock, html.d-lock body { overflow: hidden; }
 .cc-chip::after { top: 50%; left: 0; right: 0; height: 1px; }
 .cc-wave { left: 26%; top: 39%; width: 9%; opacity: .7; }
 .cc-wave svg { width: 100%; height: auto; display: block; }
-.cc-mask { left: 8%; bottom: 10%; font-size: calc(var(--w) * .07); letter-spacing: .14em; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; opacity: .92; }
+.cc-mask { left: 8%; bottom: 10%; font-size: calc(var(--w) * .07); letter-spacing: .14em; font-family: var(--font-mono); opacity: .92; }
 /* 小尺寸只保留颜色、芯片和尾号 */
 .cc-xs .cc-name, .cc-xs .cc-issuer, .cc-xs .cc-wave, .cc-xs .cc-mask { display: none; }
 .cc-xs .cc-chip { top: 30%; width: 20%; }
@@ -1769,19 +1776,25 @@ html.theme-fade, html.theme-fade *, html.theme-fade *::before, html.theme-fade *
 }
 html[data-theme="dark"] #account-list .acct:hover { background: rgb(var(--hov) / .04); }
 
-/* ================================================================ 字体：Serif（Noto Serif SC）/ Sans（Noto Sans SC）
-   全站字体都继承自根元素，这里只换一个变量；卡面（.cc）保持衬线，像实体卡。 */
-html[data-font="sans"] {
-  --font-body: "Noto Sans SC", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, sans-serif;
-}
-/* 黑体笔画更满，衬线版本里为宋体设计的大字距收一点，标题更紧凑 */
-/* 英文界面：拉丁字体排在中文字体前面。中文字体会把 “ ” ‘ ’ · — … 这类中西共用的标点画成全角，
-   英文里看起来像中文标点；先用 Noto Serif / Noto Sans 渲染英文和标点，汉字再落到 SC 字体。 */
-html[lang="en"][data-font="serif"] { --font-body: "Noto Serif", "Noto Serif SC", "Songti SC", serif; }
-html[lang="en"][data-font="sans"] { --font-body: "Noto Sans", "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif; }
+/* ================================================================ 字体：Serif / Sans / System
+   Serif = Anthropic Serif（拉丁）+ 思源宋体（简体，繁体补字用思源宋体 TW）
+   Sans  = Anthropic Sans（拉丁）+ 苹方（简体，繁体补字用苹方 TC）
+   等宽（MCC、原始数据）= JetBrains Mono，汉字落回正文字体
+   字体文件都放在 Worker 静态资源里（scripts/build_fonts.py），每台设备看到的一样；System 用设备自带字体。
+   拉丁字体排在中文字体前面：英文、数字、西文标点走 Anthropic，汉字和全角标点走中文字体。
+   全站字体都继承自根元素，这里只换变量；卡面（.cc）保持衬线，像实体卡。
+   标题用的 Instrument Serif、寒蝉端黑宋（--font-display / --font-name / --font-heading）不受这里影响。 */
+/* 中文界面：“ ” ‘ ’ … —— 用中文字体的全角字形（"RT * Punct" 只含这几个字符），英文界面保持西文标点 */
+html:not([lang="en"]) { --font-serif: "RT Serif Punct", var(--serif-base); --font-sans: "RT Sans Punct", var(--sans-base); }
+html[data-font="sans"] { --font-body: var(--font-sans); --font-body-display: "RT Sans Display", var(--font-body); }
 html[data-font="system"] {
   --font-body: system-ui, -apple-system, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+  --font-body-display: var(--font-body);
 }
+/* 英文界面的大标题（约 20px 以上）用 Anthropic 的 Display 光学尺寸：字距更紧、反差更高
+   （中文界面这些标题用 --font-heading，见「中文界面的分区标题」） */
+html[lang="en"] :is(.rewards-head h2, .cal-title h3, .fp-head h3, dialog h2) { font-family: var(--font-body-display); }
+/* 黑体笔画更满，衬线版本里为宋体设计的大字距收一点，标题更紧凑 */
 html:is([data-font="sans"], [data-font="system"]) .brand h1 { letter-spacing: .06em; }
 html:is([data-font="sans"], [data-font="system"]) .login-card h1 { letter-spacing: .08em; }
 html:is([data-font="sans"], [data-font="system"]) :is(.rewards-head h2, .section-title) { letter-spacing: .04em; }
@@ -1790,8 +1803,8 @@ html:is([data-font="sans"], [data-font="system"]) :is(.rewards-head h2, .section
 .font-row > span { font-size: 13.5px; font-weight: 500; }
 .font-seg button { padding: 3px 11px; font-size: 13px; }
 /* 每个按钮用它自己的字体写名字，切换前就能看出区别 */
-.font-seg .fs-serif { font-family: "Noto Serif", "Noto Serif SC", "Songti SC", serif; }
-.font-seg .fs-sans { font-family: "Noto Sans", "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif; }
+.font-seg .fs-serif { font-family: var(--font-serif); }
+.font-seg .fs-sans { font-family: var(--font-sans); }
 .font-seg .fs-system { font-family: system-ui, -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; }
 
 /* 切换动画：约 2 秒的幕布。跟随当前白天 / 夜间的纸色和墨色；幕布后面换字体、下载字形，载好了再揭开 */
@@ -1813,7 +1826,7 @@ html[data-theme="dark"] .font-veil { background: color-mix(in srgb, var(--paper)
 .fv-new { opacity: 0; filter: blur(6px); transform: translateY(8px); }
 .font-veil.swap .fv-old { opacity: 0; filter: blur(6px); transform: translateY(-8px); }
 .font-veil.swap .fv-new { opacity: 1; filter: none; transform: none; }
-.fv-cap { margin-top: -8px; font-family: ui-sans-serif, system-ui, sans-serif; font-size: 12px; letter-spacing: .12em; color: var(--muted);
+.fv-cap { margin-top: -8px; font-family: var(--font-sans); font-size: 12px; letter-spacing: .12em; color: var(--muted);
   opacity: 0; transition: opacity .5s ease .45s; }
 .font-veil.swap .fv-cap { opacity: 1; }
 .fv-bar { width: 96px; height: 2px; border-radius: 1px; background: var(--line); overflow: hidden; }
@@ -1870,7 +1883,7 @@ html[data-font] .login-card h1 { font-size: 44px; line-height: 1.05; letter-spac
 
 /* ================================================================ 专有名词：Instrument Serif
    积分计划、机构、卡名、尾号、商户名这些不会翻译的拉丁文字，用 Instrument Serif。
-   "RT Name" 是同一套字体文件的别名，带 size-adjust：窄体在同字号下比 Noto 小一号，
+   "RT Name" 是同一套字体文件的别名，带 size-adjust：窄体在同字号下比正文字体小一号，
    这里只把拉丁字形放大约 1.2 倍，名字里夹的汉字落回正文字体、保持原来的大小。
    只有 400 一个字重：原来 500–600 的名字不再加粗，靠字体本身的反差和墨色区分。
    主名称用正体，发卡机构等副名称用斜体。 */

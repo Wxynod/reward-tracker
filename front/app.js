@@ -207,7 +207,7 @@ const cfg = {
     return s && s.exp > Date.now() ? s.token : "";
   },
   setSession(token, exp) { localStorage.setItem("rt_session", JSON.stringify({ token, exp })); },
-  clear() { localStorage.removeItem("rt_session"); },
+  clear() { localStorage.removeItem("rt_session"); window.RT_THEME?.clearFontKey(); },
 };
 
 // ---------------------------------------------------------------- api
@@ -250,10 +250,16 @@ async function ingest(data) {
 }
 
 async function load() {
+  loadFontKey();
   await ingest(await api("/api/data"));
   animateIn($(".tab.active"));
   loadLogos();
   window.RT_CARDS?.loadImages();
+}
+
+// 非开源字体（Anthropic Sans / Serif、苹方）的下载令牌：每次打开都取一次，换期或第一次登录时 theme.js 换上新的字体 CSS
+async function loadFontKey() {
+  try { window.RT_THEME?.setFontKey((await api("/api/font-key")).key); } catch { /* 拿不到就先用开源字体 */ }
 }
 
 async function loadLogos() {

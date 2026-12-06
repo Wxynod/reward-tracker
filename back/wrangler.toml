@@ -25,3 +25,10 @@ id = "7104fc4b159941feaf274e9b023422d5"
 # 机密信息用 wrangler secret put 设置，不要写在这里：
 #   PLAID_CLIENT_ID / PLAID_SECRET / APP_USERNAME / APP_PASSWORD / SESSION_SECRET
 #   INGEST_TOKEN（可选）：导入脚本 / 油猴脚本只凭它写入交易，不能读数据
+
+# 静态资源：字体（scripts/build_fonts.py 生成到 assets/fonts/，不进 git；部署前先跑脚本，见 package.json predeploy）
+# fonts/<版本>/p/ 是非开源字体：先经过 Worker（src/index.js 的 serveFont）校验字体令牌，其余字体直接公开返回
+[assets]
+directory = "./assets"
+binding = "ASSETS"
+run_worker_first = ["/fonts/*/p/*"]

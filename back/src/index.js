@@ -4,6 +4,8 @@
 // 其余请求都要带 Authorization: Bearer <会话令牌>。
 // 不走 Plaid 的账户（例如香港 Amex）：POST /api/manual/import 写入，item 记为 source: "manual"，同步时跳过 Plaid。
 // 可选：Worker secret INGEST_TOKEN 设置后，脚本可以只凭这个令牌调用写入接口（不能读数据）。
+// 字体：assets/fonts/ 是 Worker 静态资源（scripts/build_fonts.py 生成，不进 git）。fonts/<版本>/p/ 下是非开源字体，
+// wrangler.toml 的 run_worker_first 让这些请求先经过 serveFont，凭 GET /api/font-key 发的字体令牌（?k=）才给。
 
 import { pushRoutes, sendWeekly } from "./push.js";
 import { getJSON, putJSON, httpError, enc, b64url, unb64url, dateOrNull, shiftDay } from "./util.js";
@@ -29,6 +31,7 @@ export default {
     const url = new URL(request.url);
     try {
       if (request.method === "POST" && url.pathname === "/api/login") return await login(request, env, cors);
+      if (url.pathname.startsWith("/fonts/")) return await serveFont(request, env, url, cors);
       const route = `${request.method} ${url.pathname}`;
       if (!(await verifySession(request, env)) && !(INGEST_ROUTES.has(route) && (await verifyIngest(request, env)))) {
         return json({ error: "请先登录" }, 401, cors);
@@ -112,6 +115,8 @@ async function syncAllItems(env, by = "manual", { full = false } = {}) {
 }
 
 const ROUTES = {
+  // 字体令牌：前端拿它去下载 fonts/<版本>/p/ 下的字体（@font-face 的请求带不了 Authorization 头）
+  "GET /api/font-key": async (env) => ({ key: await fontKey(env, fontPeriod()), days: FONT_KEY_DAYS }),
   // 创建 Link token；传 item_id 时进入 update mode（重新登录过期的连接）
   "POST /api/link-token": async (env, body) => {
     const req = {
@@ -951,6 +956,45 @@ async function verifySession(request, env) {
   } catch {
     return false;
   }
+}
+
+// ---------------------------------------------------------------- 字体
+// 令牌 = HMAC(SESSION_SECRET, 用户名 + 第几个 30 天)，当期和上一期都认：前端每次打开页面都会换成当期的，
+// 同一期内 URL 不变，浏览器缓存一直有效。更换 SESSION_SECRET 时字体令牌和会话一起作废。
+const FONT_KEY_DAYS = 30;
+const fontPeriod = () => Math.floor(Date.now() / (FONT_KEY_DAYS * 864e5));
+async function fontKey(env, period) {
+  const sig = await crypto.subtle.sign("HMAC", await hmacKey(env), enc.encode(`fonts:${env.APP_USERNAME}:${period}`));
+  return b64url(sig).slice(0, 32);
+}
+async function verifyFontKey(env, k) {
+  if (!env.SESSION_SECRET || !k || k.length !== 32) return false;
+  const p = fontPeriod();
+  for (const period of [p, p - 1]) if (await safeEqual(k, await fontKey(env, period))) return true;
+  return false;
+}
+
+// 只有 fonts/<版本>/p/ 会走到这里（其余字体是公开静态资源，直接由静态资源层返回）
+async function serveFont(request, env, url, cors) {
+  if (!["GET", "HEAD"].includes(request.method)) return new Response(null, { status: 405, headers: cors });
+  if (!/^\/fonts\/v\d+\/p\/[\w./-]+\.(woff2|css)$/.test(url.pathname) || url.pathname.includes("..")) {
+    return new Response("not found", { status: 404, headers: cors });
+  }
+  const k = url.searchParams.get("k") || "";
+  if (!(await verifyFontKey(env, k))) return new Response("forbidden", { status: 403, headers: { ...cors, "Cache-Control": "no-store" } });
+  const asset = await env.ASSETS.fetch(new Request(new URL(url.pathname, url.origin), { method: request.method }));
+  if (!asset.ok) return new Response("not found", { status: 404, headers: cors });
+  const css = url.pathname.endsWith(".css");
+  const h = new Headers(asset.headers);
+  for (const [name, v] of Object.entries(cors)) h.set(name, v);
+  h.set("Cache-Control", css ? "private, max-age=86400" : "private, max-age=31536000, immutable");
+  h.set("X-Content-Type-Options", "nosniff");
+  if (!css || request.method === "HEAD") return new Response(asset.body, { status: 200, headers: h });
+  // CSS 里的字体地址带上同一个令牌
+  const text = (await asset.text()).replaceAll("__K__", encodeURIComponent(k));
+  h.delete("Content-Length"); h.delete("ETag");
+  h.set("Content-Type", "text/css; charset=utf-8");
+  return new Response(text, { status: 200, headers: h });
 }
 
 const hmacKey = (env) =>

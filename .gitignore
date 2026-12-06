@@ -25,3 +25,6 @@ card_statements/
 
 # 临时文件（可整个删掉）
 _to_delete/
+
+# Worker 静态资源（字体）：scripts/build_fonts.py 生成；其中 Anthropic Sans / Serif、苹方不是开源字体，不进公开仓库
+back/assets/

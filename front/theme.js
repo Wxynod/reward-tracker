@@ -91,27 +91,72 @@
   }
   paint(want()); // 首帧前
 
-  // ---------------------------------------------------------------- 字体：serif（Noto Serif SC）/ sans（Noto Sans SC）/ system（设备自带），存 rt_font
+  // ---------------------------------------------------------------- 字体：serif / sans / system（设备自带），存 rt_font
+  // Serif = Anthropic Serif（拉丁）+ 思源宋体；Sans = Anthropic Sans（拉丁）+ 苹方；等宽 = JetBrains Mono。
+  // 字体文件都在 Worker 的静态资源里（scripts/build_fonts.py），所有设备看到的字形一样。
+  // 中文按 unicode-range 切片，浏览器只下载页面上用到的字所在的切片。
+  // Anthropic Sans / Serif、苹方只发给登录后的会话：CSS 和字体地址带字体令牌 ?k=（GET /api/font-key，存 rt_font_key）；
+  // 还没有令牌（第一次登录前）时拉丁字母落到思源宋体自带的拉丁字形 / 系统字体。
   const FKEY = "rt_font";
   const FONTS = {
-    serif:  { label: "Serif",  web: "Noto Serif SC", latin: "Noto Serif", stack: '"Noto Serif", "Noto Serif SC", "Songti SC", serif' },
-    sans:   { label: "Sans",   web: "Noto Sans SC",  latin: "Noto Sans",  stack: '"Noto Sans", "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif' },
-    system: { label: "System", web: null, stack: 'system-ui, -apple-system, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif' },
+    serif:  { label: "Serif",  latin: "RT Serif", cjk: "RT Serif CJK", name: ["Anthropic Serif", "思源宋体", "Source Han Serif"],
+              stack: '"RT Serif", "RT Serif CJK", "Songti SC", serif' },
+    sans:   { label: "Sans",   latin: "RT Sans",  cjk: "RT Sans CJK",  name: ["Anthropic Sans", "苹方", "PingFang"],
+              stack: '"RT Sans", "RT Sans CJK", "PingFang SC", "Microsoft YaHei", sans-serif' },
+    system: { label: "System", latin: null, stack: 'system-ui, -apple-system, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif' },
   };
   // 英文界面在首帧前就把 lang 设好：英文时 CSS 先用拉丁字体渲染英文和标点（i18n.js 在页面末尾才运行）
   try { if (localStorage.getItem("rt_lang") === "en") root.lang = "en"; } catch { /* ignore */ }
   const isEN = () => root.lang === "en";
-  const caption = (f) => (FONTS[f].web ? (isEN() ? `${FONTS[f].latin} + ${FONTS[f].web}` : FONTS[f].web) : isEN() ? "Your device’s font" : "本机系统字体");
+  const caption = (f) => {
+    const n = FONTS[f].name;
+    if (!n) return isEN() ? "Your device’s font" : "本机系统字体";
+    return `${n[0]} + ${isEN() ? n[2] : n[1]}`;
+  };
   let font = "serif";
   try { const v = localStorage.getItem(FKEY); if (FONTS[v]) font = v; } catch { /* 隐私模式 */ }
   root.dataset.font = font;
 
-  // 网络字体：预先下载当前屏幕上用得到的字形（Google Fonts 把中文按 unicode-range 切片，只下需要的切片）；系统字体不用下载
+  // 字体 CSS：拉丁（很小）和等宽总是加载；中文只加载当前字体组的（另一组切换时再加载）
+  const FONT_BASE = ((window.RT_CONFIG && window.RT_CONFIG.workerUrl) || "").replace(/\/+$/, "") + "/fonts/v1/";
+  const FONT_CSS = { serif: ["css/serif-cjk.css"], sans: ["p/css/sans-cjk.css"], system: [] };
+  const FONT_ALWAYS = ["css/mono.css", "p/css/latin.css"];
+  const FKKEY = "rt_font_key";
+  const fontKey = () => { try { return (JSON.parse(localStorage.getItem(FKKEY) || "null") || {}).k || ""; } catch { return ""; } };
+  function linkFontCss(path) {
+    if (!FONT_BASE.startsWith("http")) return;
+    const priv = path.startsWith("p/");
+    const k = fontKey();
+    if (priv && !k) return;
+    const href = FONT_BASE + path + (priv ? `?k=${encodeURIComponent(k)}` : "");
+    const id = "rtf-" + path.replace(/[^a-z]+/g, "-");
+    const old = document.getElementById(id);
+    if (old && old.getAttribute("href") === href) return;
+    // 页面解析阶段用 document.write：解析器插入的样式表会阻塞首帧，字体规则到了再画，不闪一下系统字体
+    if (!old && document.readyState === "loading" && !document.body) {
+      document.write(`<link rel="stylesheet" id="${id}" href="${href}">`);
+      return;
+    }
+    const l = document.createElement("link");
+    l.rel = "stylesheet"; l.id = id; l.href = href;
+    if (old) old.replaceWith(l); else document.head.appendChild(l);
+  }
+  const loadFontCss = (f) => [...FONT_ALWAYS, ...FONT_CSS[f]].forEach(linkFontCss);
+  loadFontCss(font);
+  // 登录后 app.js 调用：令牌变了（第一次登录 / 换期）就换上带新令牌的 CSS
+  function setFontKey(k) {
+    if (!k || k === fontKey()) return;
+    try { localStorage.setItem(FKKEY, JSON.stringify({ k, t: Date.now() })); } catch { return; }
+    loadFontCss(font);
+  }
+  function clearFontKey() { try { localStorage.removeItem(FKKEY); } catch { /* ignore */ } }
+
+  // 预先下载当前屏幕上用得到的字形（中文按 unicode-range 切片，只下需要的切片）；系统字体不用下载
   function preload(f) {
-    const fam = FONTS[f].web;
-    if (!fam || !document.fonts) return Promise.resolve();
+    if (!FONTS[f].latin || !document.fonts) return Promise.resolve();
+    loadFontCss(f);
     const text = [...new Set(((document.body?.innerText || "") + "记账本积分交易权益任务账户分析设置").replace(/\s/g, ""))].slice(0, 2500).join("");
-    const fams = isEN() ? [fam, FONTS[f].latin] : [fam];
+    const fams = [FONTS[f].latin, FONTS[f].cjk];
     return Promise.all(fams.flatMap((fm) => [400, 500, 600, 700].map((w) => document.fonts.load(`${w} 16px "${fm}"`, text).catch(() => []))));
   }
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -143,7 +188,7 @@
       document.body.appendChild(v);
       const t0 = performance.now();
       const all = preload(f);
-      const word = FONTS[f].web ? timeout(document.fonts.load(`500 56px "${FONTS[f].latin}"`, FONTS[f].label), 1500) : null;
+      const word = FONTS[f].latin ? timeout(document.fonts.load(`500 56px "${FONTS[f].latin}"`, FONTS[f].label), 1500) : null;
       requestAnimationFrame(() => requestAnimationFrame(() => v.classList.add("in")));
       // 0.55s 后（新字体的字形到了才换）旧名字淡出、新名字浮现
       await Promise.all([wait(550), word]);
@@ -227,7 +272,8 @@
   document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") tick(); });
   // 其它标签页改了设置
   window.addEventListener("storage", (e) => {
-    if (e.key === FKEY) { font = FONTS[e.newValue] ? e.newValue : "serif"; root.dataset.font = font; syncFontUI(); return; }
+    if (e.key === FKEY) { font = FONTS[e.newValue] ? e.newValue : "serif"; loadFontCss(font); root.dataset.font = font; syncFontUI(); return; }
+    if (e.key === FKKEY) { loadFontCss(font); return; }
     if (e.key !== KEY) return;
     pref = load(); if (pref.mode !== "dark") pref.mode = "light"; pref.auto = !!pref.auto;
     apply(want(), { animate: false }); schedule();
@@ -330,5 +376,5 @@
 
   schedule();
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", bind); else bind();
-  window.RT_THEME = { get: () => root.dataset.theme, set: (t) => apply(t), solar, pref: () => ({ ...pref }), font: () => font, setFont };
+  window.RT_THEME = { get: () => root.dataset.theme, set: (t) => apply(t), solar, pref: () => ({ ...pref }), font: () => font, setFont, setFontKey, clearFontKey };
 })();
