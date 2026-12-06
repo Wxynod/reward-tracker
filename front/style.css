@@ -13,7 +13,6 @@
   --font-serif: var(--serif-base);
   --font-sans: var(--sans-base);
   --font-body: var(--font-serif);
-  --font-body-display: "RT Serif Display", var(--font-body);
   --font-mono: "RT Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, var(--font-body);
   font-family: var(--font-body);
 
@@ -1786,14 +1785,10 @@ html[data-theme="dark"] #account-list .acct:hover { background: rgb(var(--hov) /
    标题用的 Instrument Serif、寒蝉端黑宋（--font-display / --font-name / --font-heading）不受这里影响。 */
 /* 中文界面：“ ” ‘ ’ … —— 用中文字体的全角字形（"RT * Punct" 只含这几个字符），英文界面保持西文标点 */
 html:not([lang="en"]) { --font-serif: "RT Serif Punct", var(--serif-base); --font-sans: "RT Sans Punct", var(--sans-base); }
-html[data-font="sans"] { --font-body: var(--font-sans); --font-body-display: "RT Sans Display", var(--font-body); }
+html[data-font="sans"] { --font-body: var(--font-sans); }
 html[data-font="system"] {
   --font-body: system-ui, -apple-system, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
-  --font-body-display: var(--font-body);
 }
-/* 英文界面的大标题（约 20px 以上）用 Anthropic 的 Display 光学尺寸：字距更紧、反差更高
-   （中文界面这些标题用 --font-heading，见「中文界面的分区标题」） */
-html[lang="en"] :is(.rewards-head h2, .cal-title h3, .fp-head h3, dialog h2) { font-family: var(--font-body-display); }
 /* 黑体笔画更满，衬线版本里为宋体设计的大字距收一点，标题更紧凑 */
 html:is([data-font="sans"], [data-font="system"]) .brand h1 { letter-spacing: .06em; }
 html:is([data-font="sans"], [data-font="system"]) .login-card h1 { letter-spacing: .08em; }
@@ -2247,14 +2242,14 @@ body:has(#weekly:not([hidden])) #txn-detail { z-index: 96; }
 .push-msg.bad { color: var(--warn-ink); }
 #push-test { margin-top: 10px; }
 
-/* ================================================================ 中文界面的分区标题：寒蝉端黑宋 Condensed Regular
-   只在中文界面（html 不是 lang="en"）生效。汉字走 "RT Display CJK" 的 400（Condensed Regular），
+/* ================================================================ 分区标题：Instrument Serif + 寒蝉端黑宋 Condensed Regular
+   中英文界面都用（英文界面的字号、字距单独调，见本节末尾）。汉字走 "RT Display CJK" 的 400（Condensed Regular），
    和标题里只有 400 的 Instrument Serif 粗细一致（Medium 500 显得比西文重），
    标题里的拉丁字母和数字（如「Amex HK」「Brilliant」「$25」）走 Instrument Serif 400——
    它没有粗体，font-synthesis: none 不让浏览器假粗。窄体在同字号下显得小，字号比原来放大约 1.2 倍、字距收窄。
    卡名 / 机构名的 h3（.d-title、.ad-id、.hkt-title、.inst-head）仍用 RT Name，不在这里。 */
 :root { --font-heading: "Instrument Serif", "RT Display CJK", var(--font-body); }
-html:not([lang="en"]) :is(.rewards-head h2, .section-title, .an-card h3, .cal-title h3, .fp-head h3, .benefit-head h3, dialog h2) {
+html :is(.rewards-head h2, .section-title, .an-card h3, .cal-title h3, .fp-head h3, .benefit-head h3, dialog h2) {
   font-family: var(--font-heading); font-weight: 400; font-synthesis: none;
   font-variant-numeric: lining-nums proportional-nums; line-height: 1.25; letter-spacing: .03em;
 }
@@ -2266,9 +2261,22 @@ html:not([lang="en"]) .fp-head h3 { font-size: 22px; }
 html:not([lang="en"]) .benefit-head h3 { font-size: 19px; letter-spacing: .02em; }
 html:not([lang="en"]) dialog h2 { font-size: 23px; }
 /* 标题里附带的说明小字保持正文字体 */
-html:not([lang="en"]) .section-title .hkt-src { font-family: var(--font-body); font-weight: 400; letter-spacing: 0; }
+html .section-title .hkt-src { font-family: var(--font-body); font-weight: 400; letter-spacing: 0; }
 @media (max-width: 640px) { html:not([lang="en"]) .cal-title h3 { font-size: 21px; } }
 @media (max-width: 560px) { html:not([lang="en"]) .rewards-head h2 { font-size: 21px; } }
+/* 英文界面：标题全是拉丁字母，Instrument Serif 字面小、字形窄，字号再大一档，字距归零（宽字距是给汉字的） */
+html[lang="en"] :is(.rewards-head h2, .section-title, .an-card h3, .cal-title h3, .fp-head h3, .benefit-head h3, dialog h2) {
+  letter-spacing: 0; line-height: 1.15;
+}
+html[lang="en"] .rewards-head h2 { font-size: 30px; }
+html[lang="en"] .section-title { font-size: 23px; }
+html[lang="en"] .an-card h3 { font-size: 22px; }
+html[lang="en"] .cal-title h3 { font-size: 28px; }
+html[lang="en"] .fp-head h3 { font-size: 26px; }
+html[lang="en"] .benefit-head h3 { font-size: 22px; }
+html[lang="en"] dialog h2 { font-size: 27px; }
+@media (max-width: 640px) { html[lang="en"] .cal-title h3 { font-size: 25px; } }
+@media (max-width: 560px) { html[lang="en"] .rewards-head h2 { font-size: 27px; } }
 
 /* ================================================================ 细节打磨：字体渲染、交互过渡、进场动画
    放在最后，只做增量：补齐漏掉的过渡和焦点状态，修手机上的几个小毛病。 */
