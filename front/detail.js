@@ -179,10 +179,20 @@
     const secRaw = `<details class="d-raw"><summary>技术信息 · 原始数据</summary>
         <dl>${row("transaction_id", `<code>${esc(t.id)}</code>`, { mono: true })}${row("account_id", `<code>${esc(t.account_id)}</code>`, { mono: true })}</dl>
         <div class="raw-bar"><span>JSON</span><button class="btn small ghost" data-copy-raw>复制</button></div>
-        <pre>${esc(raw)}</pre>
+        ${codeLines(raw)}
       </details>`;
 
     return head + strip + timeline + `<div class="d-grid">${secTxn}${secMerchant}${secCat}</div>${secPay}` + secCp + secEarn + secRaw;
+  }
+
+  // 带行号的代码块：行号右对齐、竖线隔开；长行自动换行，续行比本行缩进多悬挂 2 格，靠行号分辨
+  function codeLines(text) {
+    const lines = text.split("\n");
+    const body = lines.map((l) => {
+      const ind = l.length - l.trimStart().length;
+      return `<span class="cl"><span class="cl-c" style="--ind:${ind}">${esc(l) || " "}</span></span>`;
+    }).join("");
+    return `<pre class="code-lines" style="--gw:${String(lines.length).length}">${body}</pre>`;
   }
 
   // ------------------------------------------------------------ 打开 / 关闭
@@ -210,8 +220,8 @@
       const st = e.target.closest("[data-step]");
       if (st) return step(+st.dataset.step);
       if (e.target.closest("[data-copy-raw]")) {
-        const pre = el.querySelector(".d-raw pre");
-        navigator.clipboard?.writeText(pre.textContent).then(() => toast("已复制"), () => {});
+        const t = state.txns.find((x) => x.id === current);   // 复制原始 JSON，不带行号
+        if (t) navigator.clipboard?.writeText(JSON.stringify({ ...t }, null, 2)).then(() => toast("已复制"), () => {});
       }
     });
 

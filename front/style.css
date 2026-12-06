@@ -795,6 +795,19 @@ html.d-lock, html.d-lock body { overflow: hidden; }
   border-radius: 8px; padding: 10px 12px; font-size: 11px; line-height: 1.5;
   font-family: var(--font-mono);
 }
+/* 带行号的代码块：行号向个位右对齐，竖线隔开；代码自动换行，续行悬挂缩进 */
+.code-lines { padding: 10px 12px 10px 0; white-space: normal; counter-reset: cl; overflow-x: hidden; }
+.code-lines .cl { display: grid; grid-template-columns: calc(var(--gw) * 1ch + 28px) minmax(0, 1fr); counter-increment: cl; }
+.code-lines .cl::before {
+  content: counter(cl); text-align: right; padding-right: 8px; margin-right: 10px;
+  border-right: 1px solid color-mix(in srgb, var(--code-ink) 22%, transparent);
+  color: color-mix(in srgb, var(--code-ink) 42%, transparent);
+  font-variant-numeric: tabular-nums; user-select: none; -webkit-user-select: none;
+}
+.code-lines .cl-c {
+  white-space: pre-wrap; overflow-wrap: anywhere; min-width: 0;
+  padding-left: calc((var(--ind) + 2) * 1ch); text-indent: calc((var(--ind) + 2) * -1ch);
+}
 
 /* 手机：底部抽屉 */
 @media (max-width: 640px) {
