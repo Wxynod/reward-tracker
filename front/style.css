@@ -1778,7 +1778,7 @@ html[data-theme="dark"] #account-list .acct:hover { background: rgb(var(--hov) /
 /* ================================================================ 字体：Serif / Sans / System
    Serif = Anthropic Serif（拉丁）+ 思源宋体（简体，繁体补字用思源宋体 TW）
    Sans  = Anthropic Sans（拉丁）+ 苹方（简体，繁体补字用苹方 TC）
-   等宽（MCC、原始数据）= JetBrains Mono，汉字落回正文字体
+   等宽（MCC、原始数据）= Google Sans Code，汉字落回正文字体
    字体文件都放在 Worker 静态资源里（scripts/build_fonts.py），每台设备看到的一样；System 用设备自带字体。
    拉丁字体排在中文字体前面：英文、数字、西文标点走 Anthropic，汉字和全角标点走中文字体。
    全站字体都继承自根元素，这里只换变量；卡面（.cc）保持衬线，像实体卡。

@@ -2,14 +2,14 @@
 
   Serif = Anthropic Serif（拉丁）+ 思源宋体 Source Han Serif CN（简体，TW 只补 CN 没有的繁体字）
   Sans  = Anthropic Sans（拉丁）+ 苹方 PingFang SC（简体，TC 只补 SC 没有的繁体字）
-  Mono  = JetBrains Mono
+  Mono  = Google Sans Code（可变字体，字重 300–800）
 标题用的 Instrument Serif、寒蝉端黑宋（front/fonts/cdhs.css）不在这里。
 
 中文按 Google Fonts 的切法（@fontsource/noto-serif-sc 400.css 的编号切片，按字频排好），
 页面只下载用到的切片；切片外剩下的字按码位每 200 个一片。
 
 Anthropic Sans / Serif 和苹方不是开源字体：放在 fonts/<版本>/p/ 下，Worker 只发给登录后的会话
-（src/index.js 的 serveFont）；思源宋体和 JetBrains Mono 是 SIL OFL 1.1，公开。
+（src/index.js 的 serveFont）；思源宋体和 Google Sans Code 是 SIL OFL 1.1，公开。
 
 用法：
   python3 -I scripts/build_fonts.py <src> <noto-serif-sc 400.css> <back/assets/fonts>
@@ -18,8 +18,8 @@ Anthropic Sans / Serif 和苹方不是开源字体：放在 fonts/<版本>/p/ �
   shs/SourceHanSerifCN-{Regular,Medium,SemiBold,Bold}.otf、SourceHanSerifTW-*.otf、LICENSE.txt
       （github.com/adobe-fonts/source-han-serif，release 分支 SubsetOTF/CN、SubsetOTF/TW）
   pf/PingFangSC-{Regular,Medium,Semibold}.otf、PingFangTC-*.otf
-  jb/JetBrainsMono-{Regular,Italic,Medium,SemiBold,Bold,BoldItalic}.ttf、OFL.txt
-      （github.com/JetBrains/JetBrainsMono，fonts/ttf）
+  gsc/GoogleSansCode[wght].ttf、GoogleSansCode-Italic[wght].ttf、OFL.txt
+      （github.com/google/fonts，ofl/googlesanscode）
 """
 import os, re, sys, shutil
 from concurrent.futures import ProcessPoolExecutor
@@ -38,7 +38,7 @@ GROUPS = {
     "latin": "Anthropic Sans / Serif（Text + Display）。",
     "sans-cjk": "苹方 PingFang SC / TC。",
     "serif-cjk": "思源宋体 Source Han Serif CN / TW（SIL OFL 1.1）。",
-    "mono": "JetBrains Mono（SIL OFL 1.1）。",
+    "mono": "Google Sans Code（SIL OFL 1.1，可变字体 300–800）。",
 }
 PRIVATE = {"latin", "sans-cjk"}
 
@@ -102,7 +102,7 @@ def main(src, slice_css, root):
     shutil.rmtree(base, ignore_errors=True)
     jobs = []      # (src, out, cps)
     # 按字体组分 CSS，页面只加载当前字体组用得到的：
-    #   公开  css/serif-cjk.css（思源宋体）、css/mono.css（JetBrains Mono）
+    #   公开  css/serif-cjk.css（思源宋体）、css/mono.css（Google Sans Code）
     #   登录后 p/css/latin.css（Anthropic Sans / Serif，很小，总是加载）、p/css/sans-cjk.css（苹方）
     faces = {g: [] for g in GROUPS}   # (family, weight, style, relpath, unicode-range 或 None)
 
@@ -150,14 +150,13 @@ def main(src, slice_css, root):
                 add(kind, f"RT {fam} CJK TC", w, "normal", tc, f"{short}-tc/{wd}/{j}.woff2", part)
             add(kind, f"RT {fam} Punct", w, "normal", sc, f"{short}/{wd}/punct.woff2", set(PUNCT))
 
-    # ---- 等宽：JetBrains Mono
-    for fn, w, style in (("Regular", 400, "normal"), ("Italic", 400, "italic"), ("Medium", 500, "normal"),
-                         ("SemiBold", 600, "normal"), ("Bold", 700, "normal"), ("BoldItalic", 700, "italic")):
-        p = f"{src}/jb/JetBrainsMono-{fn}.ttf"
+    # ---- 等宽：Google Sans Code，可变字体（wght 300–800），正体 / 斜体各一个文件，按常用拉丁 / 其余拆两片
+    for fn, style in (("GoogleSansCode[wght]", "normal"), ("GoogleSansCode-Italic[wght]", "italic")):
+        p = f"{src}/gsc/{fn}.ttf"
         cm = cmap_of(p)
-        tag = f"{w}{'i' if style == 'italic' else ''}"
-        add("mono", "RT Mono", w, style, p, f"jbm/{tag}-latin.woff2", cm & LATIN)
-        add("mono", "RT Mono", w, style, p, f"jbm/{tag}-ext.woff2", cm - LATIN)
+        tag = "i" if style == "italic" else "n"
+        add("mono", "RT Mono", "300 800", style, p, f"gsc/{tag}-latin.woff2", cm & LATIN)
+        add("mono", "RT Mono", "300 800", style, p, f"gsc/{tag}-ext.woff2", cm - LATIN)
 
     with ProcessPoolExecutor() as ex:
         res = list(ex.map(subset_job, jobs, chunksize=4))
@@ -182,14 +181,14 @@ def main(src, slice_css, root):
     immutable = "public, max-age=31536000, immutable"
     rules = [("/fonts/*", ["Access-Control-Allow-Origin: *", "X-Content-Type-Options: nosniff"]),
              (f"/fonts/{VERSION}/css/*", ["Cache-Control: public, max-age=86400"])]
-    rules += [(f"/fonts/{VERSION}/{d}/*", [f"Cache-Control: {immutable}"]) for d in ("shs", "shs-tc", "jbm")]
+    rules += [(f"/fonts/{VERSION}/{d}/*", [f"Cache-Control: {immutable}"]) for d in ("shs", "shs-tc", "gsc")]
     open(f"{os.path.dirname(root.rstrip('/'))}/_headers", "w").write(
         "# 由 scripts/build_fonts.py 生成。fonts/*/p/ 由 Worker 自己加响应头（_headers 不作用于 Worker 返回的响应）\n"
         + "".join(f"{path}\n" + "".join(f"  {h}\n" for h in hs) for path, hs in rules))
 
     os.makedirs(f"{base}/licenses", exist_ok=True)
     shutil.copy(f"{src}/shs/LICENSE.txt", f"{base}/licenses/SourceHanSerif-OFL.txt")
-    shutil.copy(f"{src}/jb/OFL.txt", f"{base}/licenses/JetBrainsMono-OFL.txt")
+    shutil.copy(f"{src}/gsc/OFL.txt", f"{base}/licenses/GoogleSansCode-OFL.txt")
 
     total = sum(r[2] for r in got.values())
     biggest = max(got.values(), key=lambda r: r[2])

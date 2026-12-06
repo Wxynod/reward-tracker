@@ -92,7 +92,7 @@
   paint(want()); // 首帧前
 
   // ---------------------------------------------------------------- 字体：serif / sans / system（设备自带），存 rt_font
-  // Serif = Anthropic Serif（拉丁）+ 思源宋体；Sans = Anthropic Sans（拉丁）+ 苹方；等宽 = JetBrains Mono。
+  // Serif = Anthropic Serif（拉丁）+ 思源宋体；Sans = Anthropic Sans（拉丁）+ 苹方；等宽 = Google Sans Code。
   // 字体文件都在 Worker 的静态资源里（scripts/build_fonts.py），所有设备看到的字形一样。
   // 中文按 unicode-range 切片，浏览器只下载页面上用到的字所在的切片。
   // Anthropic Sans / Serif、苹方只发给登录后的会话：CSS 和字体地址带字体令牌 ?k=（GET /api/font-key，存 rt_font_key）；
@@ -121,6 +121,7 @@
   const FONT_BASE = ((window.RT_CONFIG && window.RT_CONFIG.workerUrl) || "").replace(/\/+$/, "") + "/fonts/v1/";
   const FONT_CSS = { serif: ["css/serif-cjk.css"], sans: ["p/css/sans-cjk.css"], system: [] };
   const FONT_ALWAYS = ["css/mono.css", "p/css/latin.css"];
+  const FONT_REV = "2";   // 字体 CSS 改了（例如等宽换成 Google Sans Code）就加一，绕过浏览器一天的 CSS 缓存
   const FKKEY = "rt_font_key";
   const fontKey = () => { try { return (JSON.parse(localStorage.getItem(FKKEY) || "null") || {}).k || ""; } catch { return ""; } };
   function linkFontCss(path) {
@@ -128,7 +129,7 @@
     const priv = path.startsWith("p/");
     const k = fontKey();
     if (priv && !k) return;
-    const href = FONT_BASE + path + (priv ? `?k=${encodeURIComponent(k)}` : "");
+    const href = FONT_BASE + path + "?" + (priv ? `k=${encodeURIComponent(k)}&` : "") + `r=${FONT_REV}`;
     const id = "rtf-" + path.replace(/[^a-z]+/g, "-");
     const old = document.getElementById(id);
     if (old && old.getAttribute("href") === href) return;
