@@ -114,10 +114,12 @@
     return `<div class="cat-icon ${size}" style="--c:${ic.color}">${I.svg(ic.icon)}${brand}</div>`;
   };
 
-  // 周一到周日的柱子；虚线 = 上周日均
-  function bars(st, prevAvg, { mini = false } = {}) {
+  // 周一到周日的柱子；虚线 = 上周日均，refs 是另外的参考线（近 13 周 / 近 52 周日均）
+  // 每条线的标签固定在不同的水平位置（右 / 左 / 中），数值接近、线挨在一起时标签也不会叠住
+  function bars(st, prevAvg, { mini = false, refs = [] } = {}) {
     const vals = st.daily.map((v) => Math.max(0, v));
-    const max = Math.max(...vals, prevAvg, 1);
+    refs = refs.filter((r) => r.v > 0);
+    const max = Math.max(...vals, prevAvg, ...refs.map((r) => r.v), 1);
     const top = vals.indexOf(Math.max(...vals));
     const t0 = todayLocal();
     const cols = vals.map((v, i) => {
@@ -130,7 +132,8 @@
       </div>`;
     }).join("");
     const avgLine = prevAvg > 0 ? `<span class="wk-avg" style="--y:${(prevAvg / max).toFixed(4)}" title="${esc(L("上周日均", "Last week’s daily avg"))} ${esc(money(prevAvg))}">${mini ? "" : `<em>${L("上周日均", "Last wk avg")} ${esc(money0(Math.round(prevAvg)))}</em>`}</span>` : "";
-    return `<div class="wk-bars${mini ? " mini" : ""}"><div class="wk-plot">${avgLine}${cols}</div></div>`;
+    const refLines = refs.map((r) => `<span class="wk-avg ${r.cls}" style="--y:${(r.v / max).toFixed(4)}" title="${esc(r.label)} ${esc(money(r.v))}">${mini ? "" : `<em>${esc(r.label)} ${esc(money0(Math.round(r.v)))}</em>`}</span>`).join("");
+    return `<div class="wk-bars${mini ? " mini" : ""}"><div class="wk-plot">${avgLine}${refLines}${cols}</div></div>`;
   }
 
   // ------------------------------------------------------------ 多选下拉（卡片）
@@ -260,7 +263,10 @@
             ${deltaChip(st.net, prev.net)}
             <p class="wk-sub">${st.buys} ${L("笔消费", st.buys === 1 ? "purchase" : "purchases")}${st.refunds ? ` · ${L("退款", "refunds")} <span class="wk-refund">${esc(money(st.refunds))}</span>` : ""} · ${L("上周", "last week")} ${esc(money(prev.net))}</p>
           </div>
-          ${bars(st, pavg)}
+          ${bars(st, pavg, { refs: [
+            bases[0] && { v: bases[0].avg / 7, cls: "q", label: L("近13周日均", "13-wk avg") },
+            bases[1] && bases[1].k > bases[0].k && { v: bases[1].avg / 7, cls: "y", label: L("近52周日均", "52-wk avg") },
+          ].filter(Boolean) })}
         </section>
 
         ${baseCard(st, bases, issued)}
