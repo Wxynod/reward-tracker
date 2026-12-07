@@ -117,8 +117,6 @@ async function syncAllItems(env, by = "manual", { full = false } = {}) {
 const ROUTES = {
   // 字体令牌：前端拿它去下载 fonts/<版本>/p/ 下的字体（@font-face 的请求带不了 Authorization 头）
   "GET /api/font-key": async (env) => ({ key: await fontKey(env, fontPeriod()), days: FONT_KEY_DAYS }),
-  // 临时：探测 Worker 能不能拿到各卡组织的公开汇率（汇率小工具动工前的可行性测试，测完删掉）
-  "GET /api/fx-probe": async () => fxProbe(),
   // 创建 Link token；传 item_id 时进入 update mode（重新登录过期的连接）
   "POST /api/link-token": async (env, body) => {
     const req = {
@@ -1028,33 +1026,4 @@ function json(data, status, headers) {
     status,
     headers: { ...headers, "Content-Type": "application/json; charset=utf-8" },
   });
-}
-
-// ---------------------------------------------------------------- 临时：卡组织汇率可行性探测（只读，测完删掉）
-async function fxProbe() {
-  const UA = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
-  const p2 = (n) => String(n).padStart(2, "0");
-  const day = (off) => { const d = new Date(Date.now() - off * 864e5); return { mdy: `${p2(d.getUTCMonth() + 1)}/${p2(d.getUTCDate())}/${d.getUTCFullYear()}`, iso: d.toISOString().slice(0, 10) }; };
-  const t = day(0), y = day(1);
-  const visa = (host, d) => `https://${host}/cmsapi/fx/rates?amount=100&fee=0&utcConvertedDate=${encodeURIComponent(d.mdy)}&exchangedate=${encodeURIComponent(d.mdy)}&fromCurr=USD&toCurr=HKD`;
-  const mcOld = (host) => `https://${host}/settlement/currencyrate/conversion-rate?fxDate=0000-00-00&transCurr=HKD&crdhldBillCurr=USD&bankFee=0&transAmt=100`;
-  const cands = {
-    visa_us: [visa("usa.visa.com", t), "https://usa.visa.com/support/consumer/travel-support/exchange-rate-calculator.html"],
-    visa_us_yday: [visa("usa.visa.com", y), "https://usa.visa.com/support/consumer/travel-support/exchange-rate-calculator.html"],
-    visa_hk: [visa("www.visa.com.hk", t), "https://www.visa.com.hk/en_HK/support/consumer/travel-support/exchange-rate-calculator.html"],
-    visa_uk: [visa("www.visa.co.uk", t), "https://www.visa.co.uk/support/consumer/travel-support/exchange-rate-calculator.html"],
-    mc_us: [mcOld("www.mastercard.us"), "https://www.mastercard.us/en-us/personal/get-support/convert-currency.html"],
-    mc_com: [mcOld("www.mastercard.com"), "https://www.mastercard.com/global/en/personal/get-support/convert-currency.html"],
-    mc_new: [`https://www.mastercard.com/marketingservices/public/mccom-services/currency-conversions/conversion-rates?exchange_date=0000-00-00&transaction_currency=HKD&cardholder_billing_currency=USD&bank_fee=0&transaction_amount=100`, "https://www.mastercard.com/us/en/personal/get-support/currency-exchange-rate-converter.html"],
-  };
-  const out = {};
-  await Promise.all(Object.entries(cands).map(async ([k, [u, ref]]) => {
-    const t0 = Date.now();
-    try {
-      const r = await fetch(u, { headers: { "User-Agent": UA, Accept: "application/json, text/plain, */*", "Accept-Language": "en-US,en;q=0.9", Referer: ref }, signal: AbortSignal.timeout(12000) });
-      const body = await r.text();
-      out[k] = { status: r.status, type: r.headers.get("content-type"), ms: Date.now() - t0, body: body.slice(0, 500) };
-    } catch (e) { out[k] = { error: String(e), ms: Date.now() - t0 }; }
-  }));
-  return { at: new Date().toISOString(), results: out };
 }
