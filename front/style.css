@@ -199,7 +199,7 @@ dialog h2 { margin: 0; font-size: 20px; }
 
 /* ------------------------------------------------ login */
 .login {
-  min-height: 100vh; display: grid; place-items: center; padding: 20px;
+  min-height: 100vh; display: grid; grid-template-columns: minmax(0, 1fr); place-items: center; padding: 20px;
 }
 .login[hidden], #app[hidden] { display: none; }
 .login-card {

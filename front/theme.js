@@ -96,7 +96,7 @@
   // 字体文件都在 Worker 的静态资源里（scripts/build_fonts.py），所有设备看到的字形一样。
   // 中文按 unicode-range 切片，浏览器只下载页面上用到的字所在的切片。
   // Anthropic Sans / Serif、苹方只发给登录后的会话：CSS 和字体地址带字体令牌 ?k=（GET /api/font-key，存 rt_font_key）；
-  // 还没有令牌（第一次登录前）时拉丁字母落到思源宋体自带的拉丁字形 / 系统字体。
+  // 令牌退出登录后也保留，登录页同样用这些字体；这台设备从没登录过（或令牌过期）时，拉丁字母落到思源宋体自带的拉丁字形 / 系统字体。
   const FKEY = "rt_font";
   const FONTS = {
     serif:  { label: "Serif",  latin: "RT Serif", cjk: "RT Serif CJK", name: ["Anthropic Serif", "思源宋体", "Source Han Serif"],
@@ -123,7 +123,14 @@
   const FONT_ALWAYS = ["css/mono.css", "p/css/latin.css"];
   const FONT_REV = "2";   // 字体 CSS 改了（例如等宽换成 Google Sans Code）就加一，绕过浏览器一天的 CSS 缓存
   const FKKEY = "rt_font_key";
-  const fontKey = () => { try { return (JSON.parse(localStorage.getItem(FKKEY) || "null") || {}).k || ""; } catch { return ""; } };
+  // 令牌在发出的那一期和下一期都有效（每期 30 天），所以拿到后至少 30 天可用；退出登录也保留，登录页同样用得上
+  const FKEY_TTL = 30 * 864e5;
+  const fontKey = () => {
+    try {
+      const v = JSON.parse(localStorage.getItem(FKKEY) || "null") || {};
+      return v.k && Date.now() - (v.t || 0) < FKEY_TTL ? v.k : "";
+    } catch { return ""; }
+  };
   function linkFontCss(path) {
     if (!FONT_BASE.startsWith("http")) return;
     const priv = path.startsWith("p/");

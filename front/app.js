@@ -207,7 +207,8 @@ const cfg = {
     return s && s.exp > Date.now() ? s.token : "";
   },
   setSession(token, exp) { localStorage.setItem("rt_session", JSON.stringify({ token, exp })); },
-  clear() { localStorage.removeItem("rt_session"); window.RT_THEME?.clearFontKey(); },
+  // 字体令牌不跟着清：它只能用来下载字体，留着让登录页也用 Anthropic Serif（theme.js 里超过 30 天的令牌会自动作废）
+  clear() { localStorage.removeItem("rt_session"); },
 };
 
 // ---------------------------------------------------------------- api
