@@ -61,6 +61,20 @@
     }
     return m;
   }
+  const weekTotal = (ws, by) => (by.get(ws) || []).reduce((s, t) => s + t.amount, 0);
+
+  // 比较基准：这一周之前 n 周的平均周消费（滚动，不含这一周）。没有消费的周按 0 算；
+  // 数据从周中开始的第一周不完整，不算进去。数据不足 n 周时按已有的完整周平均，k 是实际周数。
+  function baseline(ws, by, firstFull, n) {
+    let sum = 0, k = 0;
+    for (let i = 1; i <= n; i++) {
+      const w = addDays(ws, -7 * i);
+      if (w < firstFull) break;
+      sum += weekTotal(w, by); k++;
+    }
+    return k ? { n, k, avg: sum / k, from: addDays(ws, -7 * k), to: addDays(ws, -1) } : null;
+  }
+
   const catKey = (t) => I.info(t).key;
   const merchKey = (t) => (t.merchant || t.name || "").trim();
 
@@ -188,7 +202,9 @@
     const all = cards(), sel = selected(), ids = new Set(sel.map((a) => a.id));
     const latest = latestWeek();
     const list = spendOf(ids), by = weeksIndex(list);
-    const first = list.length ? weekStart(list.reduce((m, t) => (t.date < m ? t.date : m), latest)) : latest;
+    const earliest = list.length ? list.reduce((m, t) => (t.date < m ? t.date : m), latest) : latest;
+    const first = weekStart(earliest);
+    const firstFull = dow(earliest) === 0 ? first : addDays(first, 7);   // 第一个完整周（比较基准用）
     if (!ui.ws || ui.ws > latest) ui.ws = latest;
     if (ui.ws < first) ui.ws = first;
     const ws = ui.ws, st = weekStats(ws, by), prev = weekStats(addDays(ws, -7), by);
@@ -224,6 +240,7 @@
     const avg = st.net / 7, pavg = prev.net / 7;
     const avgMax = Math.max(avg, pavg, 0.01);
     const issued = addDays(ws, 6) <= todayLocal();
+    const bases = [baseline(ws, by, firstFull, 13), baseline(ws, by, firstFull, 52)];
 
     const listRow = (g) => {
       const ic = I.info(g.t), p = prevG.get(g.k)?.v || 0, d = g.v - p;
@@ -245,6 +262,8 @@
           </div>
           ${bars(st, pavg)}
         </section>
+
+        ${baseCard(st, bases, issued)}
 
         <div class="wk-grid">
           <section class="wk-card wk-avgcard">
@@ -291,6 +310,41 @@
         <p class="wk-foot">${L("每周一到周日为一期，周日出具 · 按交易日期统计，含 Pending · 消费为退款后的净额，不含还款、年费和权益返现",
           "Weeks run Monday to Sunday and are issued on Sunday · by transaction date, incl. pending · net of refunds; excludes payments, annual fees and statement credits")}</p>
       </div>`;
+  }
+
+  // 比较基准卡片：本周 vs 近 13 周（一季度）平均 vs 近 52 周（一年）平均
+  function baseCard(st, bases, issued) {
+    const ok = bases.filter(Boolean);
+    if (ok.length === 2 && ok[1].k === ok[0].k) ok.pop();   // 数据不超过 13 周时两个平均是同一个数，只留一个
+    if (!ok.length) return "";
+    const max = Math.max(st.net, ...ok.map((b) => b.avg), 0.01);
+    const w = (v) => `${Math.max(0, (v / max) * 100).toFixed(2)}%`;
+    const nm = (b) => b.n === 13 ? L("近 13 周平均", "13-week average") : L("近 52 周平均", "52-week average");
+    const span = (b) => b.k < b.n ? L(`数据只有 ${b.k} 周`, `only ${b.k} wk of data`) : `${+b.from.slice(5, 7)}/${+b.from.slice(8)}${b.from.slice(0, 4) !== b.to.slice(0, 4) ? `/${b.from.slice(2, 4)}` : ""} – ${+b.to.slice(5, 7)}/${+b.to.slice(8)}`;
+    const diff = (b) => {
+      const d = st.net - b.avg;
+      if (b.avg <= 0 || Math.abs(d) < 0.005) return { txt: L("持平", "level"), cls: "flat", d };
+      const pct = Math.round((d / b.avg) * 100);
+      return { txt: `${d > 0 ? "+" : "−"}${Math.abs(pct)}%`, cls: d > 0 ? "up" : "down", d, pct };
+    };
+    const phrase = (b) => {
+      const x = diff(b);
+      if (x.cls === "flat") return L(`和${nm(b)}持平`, `level with the ${nm(b)}`);
+      return L(`比${nm(b)}${x.d > 0 ? "高" : "低"} <b>${Math.abs(x.pct)}%</b>`, `<b>${Math.abs(x.pct)}%</b> ${x.d > 0 ? "above" : "below"} the ${nm(b)}`);
+    };
+    const row = (label, sub, v, cls, chip) => `<div class="wk-base-row ${cls}">
+        <div class="wk-base-name"><b>${label}</b><small>${esc(sub)}</small></div>
+        <div class="wk-base-track"><i style="--w:${w(v)}"></i></div>
+        <div class="wk-base-amt"><b>${esc(money(v))}</b>${chip || ""}</div></div>`;
+    return `<section class="wk-card wk-base">
+      <div class="wk-card-head"><h4>${L("比较基准", "Benchmarks")}</h4><small class="wk-base-cap">${L("滚动平均周消费", "Rolling average weekly spend")}</small></div>
+      <p class="wk-lede">${L(`这一周${issued ? "" : "到目前"}`, issued ? "This week was " : "So far this week is ")}${ok.map(phrase).join(L("，", ", and "))}${L("。", ".")}</p>
+      <div class="wk-base-rows">
+        ${row(L("这一周", "This week"), shortRange(st.ws), st.net, "now")}
+        ${ok.map((b) => { const x = diff(b); return row(nm(b), span(b), b.avg, "", `<small class="wk-base-chip ${x.cls}">${L("本周", "this wk")} ${x.txt}</small>`); }).join("")}
+      </div>
+      <p class="wk-note">${L("平均的是这一周之前的完整周（不含这一周），没有消费的周按 $0 计", "Averages cover the full weeks before this one (this week excluded); weeks with no spending count as $0")}${issued ? "" : L("；这一周还没结束，数字会继续变", "; this week isn’t over yet, so its number will still change")}</p>
+    </section>`;
   }
 
   // 所有历史周报：按月分组，最新的在上面
