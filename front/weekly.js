@@ -79,8 +79,8 @@
   function benchRefs(bases) {
     const [q, y] = bases;
     return [
-      q && { v: q.avg / 7, cls: "q", label: L("上季度日均", "Past quarter avg") },
-      y && (!q || y.k > q.k) && { v: y.avg / 7, cls: "y", label: L("过去一年日均", "Past year avg") },
+      q && { v: q.avg / 7, cls: "q", label: L("上季度日均", "Past quarter avg"), short: L("上季度", "Qtr") },
+      y && (!q || y.k > q.k) && { v: y.avg / 7, cls: "y", label: L("过去一年日均", "Past year avg"), short: L("过去一年", "Year") },
     ].filter(Boolean);
   }
   // 数据里第一个完整周（数据从周中开始时，那一周不完整，不算进平均）
@@ -148,8 +148,98 @@
         ${mini ? "" : `<span class="wk-d">${WD[EN() ? "en" : "zh"][i]}</span>`}
       </div>`;
     }).join("");
-    const refLines = refs.map((r) => `<span class="wk-avg ${r.cls} ${r.v === topV || (r.v / max < 0.12 && (topV - r.v) / max > 0.15) ? "above" : "below"}" style="--y:${(r.v / max).toFixed(4)}" title="${esc(r.label)} ${esc(money(r.v))}">${mini ? "" : `<em>${esc(r.label)} ${esc(money0(Math.round(r.v)))}</em>`}</span>`).join("");
+    const refLines = refs.map((r) => `<span class="wk-avg ${r.cls} ${r.v === topV || (r.v / max < 0.12 && (topV - r.v) / max > 0.15) ? "above" : "below"}" style="--y:${(r.v / max).toFixed(4)}" title="${esc(r.label)} ${esc(money(r.v))}">${mini ? "" : `<em data-full="${esc(r.label)} ${esc(money0(Math.round(r.v)))}" data-short="${esc(r.short || r.label)} ${esc(money0(Math.round(r.v)))}">${esc(r.label)} ${esc(money0(Math.round(r.v)))}</em>`}</span>`).join("");
     return `<div class="wk-bars${mini ? " mini" : ""}"><div class="wk-plot">${refLines}${cols}</div></div>`;
+  }
+
+  // ------------------------------------------------------------ 参考线标签避让
+  // 渲染后按真实尺寸给每条参考线的标签找位置：
+  //  1. 先排好线的上下：最高那条首选标在线上方，其余标在线下方；
+  //  2. 沿日期找「凹进去」的地方：候选位置对齐到某一天正中、两天之间，或贴图表左右边，
+  //     哪里柱子矮、标签盖不到柱子就放哪里（同样干净时靠右）；
+  //  3. 首选那一侧找不到干净的位置就翻到另一侧；还放不下才换简短文字（「上季度 $78」）。
+  // 金额、星期、另一个标签、图表边界是硬约束（绝不能压）；盖住柱子按面积扣分。
+  const LBL = { hard: 1e4, bar: 2, flip: 150, short: 400, far: 0.1, crossLine: 40 };
+  function layoutRefs(root) {
+    root?.querySelectorAll(".wk-bars:not(.mini) .wk-plot").forEach(placeLabels);
+  }
+  function placeLabels(plot) {
+    const W = plot.clientWidth, H = plot.clientHeight;
+    if (!W || !H) return;
+    const lines = [...plot.querySelectorAll(".wk-avg")].filter((l) => l.querySelector("em"));
+    if (!lines.length) return;
+    // 用 getBoundingClientRect 取小数坐标，换算回图表自己的坐标系（面板滑入的 transform 不影响）
+    const P = plot.getBoundingClientRect(), k = P.width / plot.offsetWidth || 1;
+    const rel = (r) => ({ x: (r.left - P.left) / k, y: (r.top - P.top) / k, w: r.width / k, h: r.height / k });
+    const box = (x, y, w, h) => ({ x, y, w, h });
+    const grow = (b, dx, dy) => box(b.x - dx, b.y - dy, b.w + 2 * dx, b.h + 2 * dy);
+    const inter = (a, b) => Math.max(0, Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x)) * Math.max(0, Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y));
+    const texts = [...plot.querySelectorAll(".wk-v, .wk-d")].filter((n) => n.textContent.trim()).map((n) => grow(rel(n.getBoundingClientRect()), 2, 1));
+    const cols = [...plot.querySelectorAll(".wk-bar")].map((b) => {
+      const r = rel(b.getBoundingClientRect()), h = (b.firstElementChild?.offsetHeight || 0);  // 填充高度不受生长动画影响
+      return { cx: r.x + r.w / 2, fill: box(r.x, r.y + r.h - h, r.w, h) };
+    });
+    const ys = lines.map((l) => rel(l.getBoundingClientRect()).y);
+    const order = ys.map((y, i) => i).sort((i, j) => ys[i] - ys[j] || i - j);   // 从上到下
+    const cands = lines.map((l, li) => {
+      const em = l.querySelector("em"), y0 = ys[li], L0 = rel(l.getBoundingClientRect());
+      const preferAbove = order[0] === li;
+      const out = [];
+      for (const [variant, extra] of [["full", 0], ["short", LBL.short]]) {
+        em.textContent = em.dataset[variant] || em.textContent;
+        const w = em.offsetWidth, h = em.offsetHeight;
+        if (!w) continue;
+        const xMin = 0, xMax = W - w, clamp = (x) => Math.min(xMax, Math.max(xMin, x));
+        // 候选横向位置：贴右、贴左、对齐某一天、对齐两天之间
+        const xs = new Set([xMax, xMin]);
+        cols.forEach((c, i) => {
+          xs.add(clamp(c.cx - w / 2));
+          if (cols[i + 1]) xs.add(clamp((c.cx + cols[i + 1].cx) / 2 - w / 2));
+          xs.add(clamp(c.cx - w + 8)); xs.add(clamp(c.cx - 8));          // 右端 / 左端落在这一天
+        });
+        for (const above of [true, false]) {
+          const y = above ? y0 - 3 - h : y0 + 4;
+          for (const x of xs) {
+            const b = box(x, y, w, h);
+            let s = extra + (xMax - x) * LBL.far + (above === preferAbove ? 0 : LBL.flip);
+            s += (Math.max(0, -y) + Math.max(0, y + h - H)) * LBL.hard;
+            for (const t of texts) s += inter(b, t) * LBL.hard;
+            for (const c of cols) s += inter(b, c.fill) * LBL.bar;
+            ys.forEach((ly, j) => { if (j !== li && ly > y && ly < y + h) s += LBL.crossLine; });
+            out.push({ variant, above, b, s, top: y - y0 - l.clientTop, left: x - L0.x });
+          }
+        }
+      }
+      em.textContent = em.dataset.full || em.textContent;
+      return out.sort((p, q) => p.s - q.s).slice(0, 24);
+    });
+    // 所有标签一起挑：各自前 24 个候选组合，标签之间至少留 3px
+    let best = null;
+    const walk = (i, picked, score) => {
+      if (best && score >= best.score) return;
+      if (i === cands.length) { best = { picked: picked.slice(), score }; return; }
+      for (const c of cands[i]) {
+        let s = score + c.s;
+        for (const p of picked) s += inter(c.b, grow(p.b, 3, 2)) * LBL.hard;
+        picked.push(c); walk(i + 1, picked, s); picked.pop();
+      }
+    };
+    walk(0, [], 0);
+    if (!best) return;
+    best.picked.forEach((c, i) => {
+      const l = lines[i], em = l.querySelector("em");
+      em.textContent = em.dataset[c.variant];
+      l.classList.toggle("above", c.above); l.classList.toggle("below", !c.above);
+      Object.assign(em.style, { left: `${c.left}px`, right: "auto", top: `${c.top}px`, bottom: "auto" });
+    });
+  }
+  // 尺寸变化（旋转屏幕、拖窗口）、字体加载完成后重新排
+  const plotRO = typeof ResizeObserver === "function" ? new ResizeObserver((es) => es.forEach((e) => placeLabels(e.target))) : null;
+  function watchPlots(root) {
+    plotRO?.disconnect();
+    root?.querySelectorAll(".wk-bars:not(.mini) .wk-plot").forEach((p) => plotRO?.observe(p));
+    layoutRefs(root);
+    document.fonts?.ready.then(() => layoutRefs(root));
   }
 
   // ------------------------------------------------------------ 多选下拉（卡片）
@@ -471,6 +561,7 @@
     const el = document.getElementById("weekly");
     if (!el || el.hidden) return;
     el.querySelector(".wk-scroll").innerHTML = report();
+    watchPlots(el);
     if (noAnim) el.querySelector(".wk-body")?.classList.add("no-anim");
     countUp(el.querySelector(".wk-total"));
   }
