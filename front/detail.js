@@ -229,7 +229,10 @@
     return el;
   }
 
-  function listIds() { return [...document.querySelectorAll("#txn-list [data-txn]")].map((r) => r.dataset.txn); }
+  // 翻页范围：从哪个列表点开就在哪个列表里翻（交易页 #txn-list，或全局搜索的结果 #gs-list）
+  const LISTS = "#txn-list, #gs-list";
+  let scope = "#txn-list";
+  function listIds() { return [...document.querySelectorAll(`${scope} [data-txn]`)].map((r) => r.dataset.txn); }
 
   function show(id) {
     const t = state.txns.find((x) => x.id === id);
@@ -242,11 +245,12 @@
     el.querySelector(".d-pos").textContent = i >= 0 ? `${i + 1} / ${ids.length}` : "";
     el.querySelector('[data-step="-1"]').disabled = i <= 0;
     el.querySelector('[data-step="1"]').disabled = i < 0 || i >= ids.length - 1;
-    document.querySelectorAll("#txn-list .txn.active").forEach((r) => r.classList.remove("active"));
-    document.querySelector(`#txn-list [data-txn="${CSS.escape(id)}"]`)?.classList.add("active");
+    document.querySelectorAll(".txn.active").forEach((r) => r.classList.remove("active"));
+    document.querySelector(`${scope} [data-txn="${CSS.escape(id)}"]`)?.classList.add("active");
   }
 
-  function open(id) {
+  function open(id, { from } = {}) {
+    scope = from || "#txn-list";
     lastFocus = document.activeElement;
     const el = shell();
     show(id);
@@ -261,8 +265,9 @@
     el.classList.remove("open");
     const panel = el.querySelector(".d-panel");
     panel.style.transform = "";
-    document.documentElement.classList.remove("d-lock");
-    document.querySelectorAll("#txn-list .txn.active").forEach((r) => r.classList.remove("active"));
+    // 周报 / 全局搜索还开在下面时，背景继续锁住
+    if (!document.querySelector("#weekly:not([hidden]), #gsearch:not([hidden])")) document.documentElement.classList.remove("d-lock");
+    document.querySelectorAll(".txn.active").forEach((r) => r.classList.remove("active"));
     setTimeout(() => { el.hidden = true; lastFocus?.focus?.({ preventScroll: true }); }, 240);
     current = null;
   }
@@ -272,21 +277,22 @@
     const next = ids[i + dir];
     if (next) {
       show(next);
-      document.querySelector(`#txn-list [data-txn="${CSS.escape(next)}"]`)?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+      document.querySelector(`${scope} [data-txn="${CSS.escape(next)}"]`)?.scrollIntoView({ block: "nearest", behavior: "smooth" });
     }
   }
 
   // ------------------------------------------------------------ 绑定
   document.addEventListener("click", (e) => {
-    const r = e.target.closest("#txn-list [data-txn]");
-    if (!r || state.editing || e.target.closest("input, button, a, label")) return;
-    open(r.dataset.txn);
+    const r = e.target.closest("[data-txn]");
+    const list = r?.closest(LISTS);
+    if (!list || state.editing || e.target.closest("input, button, a, label")) return;
+    open(r.dataset.txn, { from: `#${list.id}` });
   });
   document.addEventListener("keydown", (e) => {
     const el = document.getElementById("txn-detail");
     if (e.key === "Enter" && !state.editing) {
-      const r = e.target.closest?.("#txn-list [data-txn]");
-      if (r) { e.preventDefault(); open(r.dataset.txn); return; }
+      const r = e.target.closest?.("[data-txn]"), list = r?.closest(LISTS);
+      if (list) { e.preventDefault(); open(r.dataset.txn, { from: `#${list.id}` }); return; }
     }
     if (!el || el.hidden) return;
     if (e.key === "Escape") { e.stopPropagation(); close(); }

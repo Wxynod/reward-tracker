@@ -196,7 +196,7 @@
     "「选择时间」可直接跳到任一年、季度、月或周": "“Pick period” jumps to any year, quarter, month or week",
     // 导航 / 无障碍
     "上一笔": "Previous", "下一笔": "Next", "上一笔（←）": "Previous (←)", "下一笔（→）": "Next (→)", "上一个账户": "Previous account", "下一个账户": "Next account",
-    "搜索商户 / 描述": "Search merchants", "消费": "Spend", "输入总积分": "Total points",
+    "搜索商户 / 描述": "Search merchants", "搜索交易": "Search", "搜索全部交易（/ 或 ⌘K）": "Search all transactions (/ or ⌘K)", "消费": "Spend", "输入总积分": "Total points",
     "Statement closing date：每月几号出账单": "Statement closing date: the day of the month the statement is cut",
     "上个月": "Previous month", "下个月": "Next month", "关闭": "Close", "关闭（Esc）": "Close (Esc)", "向左滚动": "Scroll left", "向右滚动": "Scroll right",
     "收起": "Less", "更多": "More", "查看": "View", "点": "pts", "笔": "txns",

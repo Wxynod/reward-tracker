@@ -10,15 +10,15 @@
   <link rel="mask-icon" href="safari-pinned-tab.svg?v=20261127a" color="#a3312a">
   <link rel="manifest" href="manifest.webmanifest?v=20261127a">
   <meta name="theme-color" content="#f6f2ea">
-  <script src="config.js?v=20261207c"></script>
-  <script src="theme.js?v=20261207c"></script>
+  <script src="config.js?v=20261207d"></script>
+  <script src="theme.js?v=20261207d"></script>
   <meta name="apple-mobile-web-app-title" content="记账本">
   <link rel="preconnect" href="https://reward-tracker.tom-rt.workers.dev" crossorigin>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="fonts/cdhs.css?v=20261207c" media="print" onload="this.media='all'">
-  <link rel="stylesheet" href="style.css?v=20261207c">
+  <link rel="stylesheet" href="fonts/cdhs.css?v=20261207d" media="print" onload="this.media='all'">
+  <link rel="stylesheet" href="style.css?v=20261207d">
   <script src="https://cdn.plaid.com/link/v2/stable/link-initialize.js"></script>
 </head>
 <body>
@@ -161,7 +161,10 @@
       <div class="filters">
         <select id="f-account" data-cardselect aria-label="卡片"><option value="">全部卡片</option></select>
         <input type="month" id="f-month" aria-label="月份">
-        <input type="search" id="f-q" placeholder="搜索商户 / 描述">
+        <button type="button" id="btn-search" class="gs-open" aria-keyshortcuts="/ Control+K Meta+K" title="搜索全部交易（/ 或 ⌘K）">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+          <span>搜索交易</span><kbd aria-hidden="true">/</kbd>
+        </button>
       </div>
       <div id="cat-bar" class="cat-bar"></div>
       <div id="txn-list"></div>
@@ -220,24 +223,25 @@
     </span>
   </div>
   <div id="toast" role="status"></div>
-  <script src="i18n.js?v=20261207c"></script>
-  <script src="maps-key.js?v=20261207c"></script>
-  <script src="util.js?v=20261207c"></script>
-  <script src="select.js?v=20261207c"></script>
-  <script src="icons.js?v=20261207c"></script>
-  <script src="brands.js?v=20261207c"></script>
-  <script src="rewards.js?v=20261207c"></script>
-  <script src="cards.js?v=20261207c"></script>
-  <script src="drill.js?v=20261207c"></script>
-  <script src="analytics.js?v=20261207c"></script>
-  <script src="weekly.js?v=20261207c"></script>
-  <script src="push.js?v=20261207c"></script>
-  <script src="ignore.js?v=20261207c"></script>
-  <script src="fx.js?v=20261207c"></script>
-  <script src="app.js?v=20261207c"></script>
-  <script src="detail.js?v=20261207c"></script>
-  <script src="acct.js?v=20261207c"></script>
-  <script src="apple.js?v=20261207c"></script>
-  <script src="calendar.js?v=20261207c"></script>
+  <script src="i18n.js?v=20261207d"></script>
+  <script src="maps-key.js?v=20261207d"></script>
+  <script src="util.js?v=20261207d"></script>
+  <script src="select.js?v=20261207d"></script>
+  <script src="icons.js?v=20261207d"></script>
+  <script src="brands.js?v=20261207d"></script>
+  <script src="rewards.js?v=20261207d"></script>
+  <script src="cards.js?v=20261207d"></script>
+  <script src="drill.js?v=20261207d"></script>
+  <script src="analytics.js?v=20261207d"></script>
+  <script src="weekly.js?v=20261207d"></script>
+  <script src="push.js?v=20261207d"></script>
+  <script src="ignore.js?v=20261207d"></script>
+  <script src="fx.js?v=20261207d"></script>
+  <script src="app.js?v=20261207d"></script>
+  <script src="detail.js?v=20261207d"></script>
+  <script src="search.js?v=20261207d"></script>
+  <script src="acct.js?v=20261207d"></script>
+  <script src="apple.js?v=20261207d"></script>
+  <script src="calendar.js?v=20261207d"></script>
 </body>
 </html>

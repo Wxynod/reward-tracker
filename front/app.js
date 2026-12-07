@@ -400,6 +400,7 @@ function render() {
   window.RT_ACCT?.refresh();
   window.RT_CAL?.refresh();
   window.RT_WEEKLY?.refresh();
+  window.RT_SEARCH?.refresh();
 }
 
 function renderAccountSelects() {
@@ -417,11 +418,9 @@ function filteredTxns({ ignoreCat = false } = {}) {
   const cat = ignoreCat ? "" : state.catFilter;
   const acct = $("#f-account").value;
   const month = $("#f-month").value;
-  const q = $("#f-q").value.trim().toLowerCase();
   return state.txns.filter((t) =>
     (!acct || t.account_id === acct) &&
     (!month || t.date.startsWith(month)) &&
-    (!q || `${t.merchant || ""} ${t.name}`.toLowerCase().includes(q)) &&
     (!cat || I.info(t).key === cat)
   );
 }
@@ -1322,7 +1321,7 @@ function bind() {
   $("#btn-link").addEventListener("click", () => { toggleSettings(false); connect(); });
   $("#btn-logout").addEventListener("click", logout);
   $("#login-form").addEventListener("submit", doLogin);
-  ["#f-account", "#f-month", "#f-q"].forEach((s) => $(s).addEventListener("input", renderTxns));
+  ["#f-account", "#f-month"].forEach((s) => $(s).addEventListener("input", renderTxns));
   bindRewards();
   window.RT_ANALYTICS?.bind();
   $("#cat-bar").addEventListener("click", (e) => {
