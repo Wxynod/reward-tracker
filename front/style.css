@@ -1992,13 +1992,13 @@ html[data-font] .login-card h1 { font-size: 44px; line-height: 1.05; letter-spac
 .wk-col.top .wk-d { color: var(--ink); font-weight: 600; }
 .wk-avg { position: absolute; left: -4px; right: -4px; bottom: calc(22px + (100% - 42px) * var(--y)); height: 0; border-top: 1.5px dashed var(--rule-3); z-index: 1; pointer-events: none; }
 .wk-avg em { position: absolute; right: 0; bottom: 3px; font-style: normal; font-size: 10.5px; color: var(--muted); background: var(--card); padding: 0 4px; border-radius: 4px; }
-/* 参考线：近 13 周日均（金色，标签靠左）、近 52 周日均（墨色点线，标签居中） */
+/* 参考线：上季度日均（金色虚线）、过去一年日均（墨色点线）；标签靠右，高的那条标在线上方、低的标在线下方 */
 .wk-avg.q { border-top-color: color-mix(in srgb, var(--gold-ink) 75%, transparent); }
-.wk-avg.q em { right: auto; left: 0; color: var(--gold-ink); }
+.wk-avg.q em { color: var(--gold-ink); }
 .wk-avg.y { border-top: 1.5px dotted color-mix(in srgb, var(--ink) 55%, transparent); }
-.wk-avg.y em { right: auto; left: 50%; transform: translate(-50%, -50%); color: var(--ink); }
-/* 标签压在自己那条线的正中，线挨得近时也看得出哪个标签属于哪条线 */
-.wk-avg em { bottom: auto; top: -1px; transform: translateY(-50%); line-height: 1.5; white-space: nowrap; box-shadow: 0 0 0 1px color-mix(in srgb, var(--line) 60%, transparent); }
+.wk-avg.y em { color: var(--ink); }
+.wk-avg em { white-space: nowrap; box-shadow: 0 0 0 1px color-mix(in srgb, var(--line) 60%, transparent); }
+.wk-avg.below em { bottom: auto; top: 3px; }
 .wk-bars.mini .wk-plot { height: 64px; gap: 5px; }
 .wk-bars.mini .wk-bar { max-width: 22px; border-radius: 5px; }
 .wk-bars.mini .wk-bar i { border-radius: 5px; }

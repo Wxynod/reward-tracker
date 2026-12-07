@@ -75,6 +75,22 @@
     return k ? { n, k, avg: sum / k, from: addDays(ws, -7 * k), to: addDays(ws, -1) } : null;
   }
 
+  // 柱状图的两条参考线：上季度（近 13 周）、过去一年（近 52 周）的日均 = 周平均 ÷ 7
+  function benchRefs(bases) {
+    const [q, y] = bases;
+    return [
+      q && { v: q.avg / 7, cls: "q", label: L("上季度日均", "Past quarter avg") },
+      y && (!q || y.k > q.k) && { v: y.avg / 7, cls: "y", label: L("过去一年日均", "Past year avg") },
+    ].filter(Boolean);
+  }
+  // 数据里第一个完整周（数据从周中开始时，那一周不完整，不算进平均）
+  function firstFullWeek(list, fallback) {
+    if (!list.length) return fallback;
+    const earliest = list.reduce((m, t) => (t.date < m ? t.date : m), fallback);
+    return dow(earliest) === 0 ? weekStart(earliest) : addDays(weekStart(earliest), 7);
+  }
+  const basesOf = (ws, by, firstFull) => [baseline(ws, by, firstFull, 13), baseline(ws, by, firstFull, 52)];
+
   const catKey = (t) => I.info(t).key;
   const merchKey = (t) => (t.merchant || t.name || "").trim();
 
@@ -114,12 +130,13 @@
     return `<div class="cat-icon ${size}" style="--c:${ic.color}">${I.svg(ic.icon)}${brand}</div>`;
   };
 
-  // 周一到周日的柱子；虚线 = 上周日均，refs 是另外的参考线（近 13 周 / 近 52 周日均）
-  // 每条线的标签固定在不同的水平位置（右 / 左 / 中），数值接近、线挨在一起时标签也不会叠住
-  function bars(st, prevAvg, { mini = false, refs = [] } = {}) {
+  // 周一到周日的柱子；refs 是参考线（上季度 / 过去一年的日均）。
+  // 标签都靠右：最高那条线的标签放在线上方，其余放在线下方，两条线挨得再近标签也不会叠住
+  function bars(st, refs = [], { mini = false } = {}) {
     const vals = st.daily.map((v) => Math.max(0, v));
     refs = refs.filter((r) => r.v > 0);
-    const max = Math.max(...vals, prevAvg, ...refs.map((r) => r.v), 1);
+    const max = Math.max(...vals, ...refs.map((r) => r.v), 1);
+    const topV = Math.max(...refs.map((r) => r.v));   // 低的那条贴近底部时（标签会压到星期）也放上方，前提是离高的那条够远
     const top = vals.indexOf(Math.max(...vals));
     const t0 = todayLocal();
     const cols = vals.map((v, i) => {
@@ -131,9 +148,8 @@
         ${mini ? "" : `<span class="wk-d">${WD[EN() ? "en" : "zh"][i]}</span>`}
       </div>`;
     }).join("");
-    const avgLine = prevAvg > 0 ? `<span class="wk-avg" style="--y:${(prevAvg / max).toFixed(4)}" title="${esc(L("上周日均", "Last week’s daily avg"))} ${esc(money(prevAvg))}">${mini ? "" : `<em>${L("上周日均", "Last wk avg")} ${esc(money0(Math.round(prevAvg)))}</em>`}</span>` : "";
-    const refLines = refs.map((r) => `<span class="wk-avg ${r.cls}" style="--y:${(r.v / max).toFixed(4)}" title="${esc(r.label)} ${esc(money(r.v))}">${mini ? "" : `<em>${esc(r.label)} ${esc(money0(Math.round(r.v)))}</em>`}</span>`).join("");
-    return `<div class="wk-bars${mini ? " mini" : ""}"><div class="wk-plot">${avgLine}${refLines}${cols}</div></div>`;
+    const refLines = refs.map((r) => `<span class="wk-avg ${r.cls} ${r.v === topV || (r.v / max < 0.12 && (topV - r.v) / max > 0.15) ? "above" : "below"}" style="--y:${(r.v / max).toFixed(4)}" title="${esc(r.label)} ${esc(money(r.v))}">${mini ? "" : `<em>${esc(r.label)} ${esc(money0(Math.round(r.v)))}</em>`}</span>`).join("");
+    return `<div class="wk-bars${mini ? " mini" : ""}"><div class="wk-plot">${refLines}${cols}</div></div>`;
   }
 
   // ------------------------------------------------------------ 多选下拉（卡片）
@@ -179,8 +195,9 @@
     const all = cards();
     if (!all.length) return "";
     const sel = selected(), ids = new Set(sel.map((a) => a.id));
-    const ws = latestWeek(), by = weeksIndex(spendOf(ids));
+    const ws = latestWeek(), list = spendOf(ids), by = weeksIndex(list);
     const st = weekStats(ws, by), prev = weekStats(addDays(ws, -7), by);
+    const refs = benchRefs(basesOf(ws, by, firstFullWeek(list, ws)));
     const body = !sel.length
       ? `<p class="wk-entry-empty">${L("周报里还没选卡片，点开选卡。", "No cards selected for the weekly report — open it to pick cards.")}</p>`
       : `<div class="wk-entry-num"><b class="wk-big">${esc(money(st.net))}</b>${deltaChip(st.net, prev.net)}</div>
@@ -191,7 +208,7 @@
         <span class="wk-entry-range">${esc(rangeLabel(ws))}</span>
         ${body}
       </span>
-      ${sel.length ? bars(st, prev.net / 7, { mini: true }) : ""}
+      ${sel.length ? bars(st, refs, { mini: true }) : ""}
       <span class="wk-entry-go"><span>${L("查看周报", "Open")}
         <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m9 6 6 6-6 6"/></svg></span>
         <small>${L("下一期", "Next")} ${esc(md(nextIssue()))}</small></span>
@@ -205,9 +222,8 @@
     const all = cards(), sel = selected(), ids = new Set(sel.map((a) => a.id));
     const latest = latestWeek();
     const list = spendOf(ids), by = weeksIndex(list);
-    const earliest = list.length ? list.reduce((m, t) => (t.date < m ? t.date : m), latest) : latest;
-    const first = weekStart(earliest);
-    const firstFull = dow(earliest) === 0 ? first : addDays(first, 7);   // 第一个完整周（比较基准用）
+    const first = list.length ? weekStart(list.reduce((m, t) => (t.date < m ? t.date : m), latest)) : latest;
+    const firstFull = firstFullWeek(list, latest);
     if (!ui.ws || ui.ws > latest) ui.ws = latest;
     if (ui.ws < first) ui.ws = first;
     const ws = ui.ws, st = weekStats(ws, by), prev = weekStats(addDays(ws, -7), by);
@@ -243,7 +259,7 @@
     const avg = st.net / 7, pavg = prev.net / 7;
     const avgMax = Math.max(avg, pavg, 0.01);
     const issued = addDays(ws, 6) <= todayLocal();
-    const bases = [baseline(ws, by, firstFull, 13), baseline(ws, by, firstFull, 52)];
+    const bases = basesOf(ws, by, firstFull);
 
     const listRow = (g) => {
       const ic = I.info(g.t), p = prevG.get(g.k)?.v || 0, d = g.v - p;
@@ -263,10 +279,7 @@
             ${deltaChip(st.net, prev.net)}
             <p class="wk-sub">${st.buys} ${L("笔消费", st.buys === 1 ? "purchase" : "purchases")}${st.refunds ? ` · ${L("退款", "refunds")} <span class="wk-refund">${esc(money(st.refunds))}</span>` : ""} · ${L("上周", "last week")} ${esc(money(prev.net))}</p>
           </div>
-          ${bars(st, pavg, { refs: [
-            bases[0] && { v: bases[0].avg / 7, cls: "q", label: L("近13周日均", "13-wk avg") },
-            bases[1] && bases[1].k > bases[0].k && { v: bases[1].avg / 7, cls: "y", label: L("近52周日均", "52-wk avg") },
-          ].filter(Boolean) })}
+          ${bars(st, benchRefs(bases))}
         </section>
 
         ${baseCard(st, bases, issued)}
@@ -325,8 +338,10 @@
     if (!ok.length) return "";
     const max = Math.max(st.net, ...ok.map((b) => b.avg), 0.01);
     const w = (v) => `${Math.max(0, (v / max) * 100).toFixed(2)}%`;
-    const nm = (b) => b.n === 13 ? L("近 13 周平均", "13-week average") : L("近 52 周平均", "52-week average");
-    const span = (b) => b.k < b.n ? L(`数据只有 ${b.k} 周`, `only ${b.k} wk of data`) : `${+b.from.slice(5, 7)}/${+b.from.slice(8)}${b.from.slice(0, 4) !== b.to.slice(0, 4) ? `/${b.from.slice(2, 4)}` : ""} – ${+b.to.slice(5, 7)}/${+b.to.slice(8)}`;
+    const nm = (b) => b.n === 13 ? L("上季度平均", "past-quarter average") : L("过去一年平均", "past-year average");
+    const cap = (str) => str[0].toUpperCase() + str.slice(1);
+    const dr = (b) => `${+b.from.slice(5, 7)}/${+b.from.slice(8)}${b.from.slice(0, 4) !== b.to.slice(0, 4) ? `/${b.from.slice(2, 4)}` : ""} – ${+b.to.slice(5, 7)}/${+b.to.slice(8)}`;
+    const span = (b) => b.k < b.n ? L(`近 ${b.n} 周 · 数据只有 ${b.k} 周`, `${b.n} wk · only ${b.k} wk of data`) : `${L(`近 ${b.n} 周`, `${b.n} wk`)} · ${dr(b)}`;
     const diff = (b) => {
       const d = st.net - b.avg;
       if (b.avg <= 0 || Math.abs(d) < 0.005) return { txt: L("持平", "level"), cls: "flat", d };
@@ -347,7 +362,7 @@
       <p class="wk-lede">${L(`这一周${issued ? "" : "到目前"}`, issued ? "This week was " : "So far this week is ")}${ok.map(phrase).join(L("，", ", and "))}${L("。", ".")}</p>
       <div class="wk-base-rows">
         ${row(L("这一周", "This week"), shortRange(st.ws), st.net, "now")}
-        ${ok.map((b) => { const x = diff(b); return row(nm(b), span(b), b.avg, "", `<small class="wk-base-chip ${x.cls}">${L("本周", "this wk")} ${x.txt}</small>`); }).join("")}
+        ${ok.map((b) => { const x = diff(b); return row(EN() ? cap(nm(b)) : nm(b), span(b), b.avg, "", `<small class="wk-base-chip ${x.cls}">${L("本周", "this wk")} ${x.txt}</small>`); }).join("")}
       </div>
       <p class="wk-note">${L("平均的是这一周之前的完整周（不含这一周），没有消费的周按 $0 计", "Averages cover the full weeks before this one (this week excluded); weeks with no spending count as $0")}${issued ? "" : L("；这一周还没结束，数字会继续变", "; this week isn’t over yet, so its number will still change")}</p>
     </section>`;
