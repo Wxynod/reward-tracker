@@ -283,12 +283,14 @@ dialog h2 { margin: 0; font-size: 20px; }
 .pbal { font-size: 30px; font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: .01em; line-height: 1.2; }
 .pbal small { font-size: 13px; font-weight: 400; color: var(--muted); margin-left: 4px; }
 .pbal.empty-bal { color: var(--muted); font-weight: 400; }
-.pmeta { color: var(--muted); font-size: 12px; min-height: 18px; }
+.pmeta { color: var(--muted); font-size: 12px; min-height: 18px; margin-bottom: 6px; }
+.pmeta .nw { white-space: nowrap; }   /* 日期、金额不从中间断行 */
 .pmeta b { color: var(--ink); font-weight: 600; }
 .pmonth {
   display: flex; justify-content: space-between; align-items: baseline;
-  margin-top: 6px; padding-top: 10px; border-top: 1px dashed var(--line); font-size: 13px; color: var(--muted);
+  margin-top: auto; padding-top: 10px; border-top: 1px dashed var(--line); font-size: 13px; color: var(--muted);
 }
+/* 同一行的卡片等高；Pending 一行（连同上面的虚线）推到卡片底部，说明文字少的卡片多空一些，虚线就都在同一高度 */
 .pmonth b { color: var(--brand-ui); font-size: 17px; font-variant-numeric: tabular-nums; }
 
 /* logo：图片在上，字母徽章兜底 */

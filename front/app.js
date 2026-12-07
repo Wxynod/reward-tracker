@@ -887,7 +887,7 @@ function renderRewards() {
     const metaLine = editing
       ? "保存后记为今天的余额（填银行显示的已入账积分）"
       : b
-        ? `${esc(b.updated)} 录入 ${esc(fmtBal(b.value, k))}${posted ? ` · 之后已结算 +${esc(fmtBal(posted, k))}` : ""}`
+        ? `<span class="nw">${esc(b.updated)} 录入 ${esc(fmtBal(b.value, k))}</span>${posted ? ` · <span class="nw">之后已结算 +${esc(fmtBal(posted, k))}</span>` : ""}`
         : "&nbsp;";
     return `<article class="program" style="--brand:${p.color}">
       <header>${programLogo(k)}<div><div class="pname">${esc(p.name)}</div><div class="pissuer">${esc(p.issuer)}</div></div></header>
