@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Amex HK → 记账本 · 交易推送
 // @namespace    local.amex-hk-ledger-push
-// @version      1.2.0
+// @version      1.2.1
 // @description  截获 Amex HK 网银页面自己加载的交易和账户概况（總結欠、月結單結欠、還款日、可用信用額），推送到记账本（Reward Tracker）Worker。交易按 Amex 参考号去重，和月结单 CSV 导入的交易共用同一个 id。
 // @match        https://global.americanexpress.com/*
 // @run-at       document-start
@@ -67,15 +67,17 @@
   }
   const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
-  function convert(t) {
+  // pendingList：这笔来自待入账列表（请求带 status=pending）。列表里每笔自己的 status 字段不一定是 pending，
+  // 1.2.0 只看 status，结果待入账（参考号 P00…、没有入账日）被当成已入账推上去，正式入账（新参考号 AT…）后就重复了。
+  function convert(t, { pendingList = false } = {}) {
     const tail = clean(t.display_account_number).slice(-5);
     const account_id = CARDS[tail];
     if (!account_id) return null;                    // 不是要记账的卡
     const date = DATE.test(t.charge_date) ? t.charge_date : DATE.test(t.post_date) ? t.post_date : null;
     const amount = typeof t.amount === 'number' ? t.amount : Number(t.amount);
     if (!date || !Number.isFinite(amount)) return null;
-    const pending = String(t.status || '').toLowerCase() === 'pending';
     const ref = clean(t.reference_id).replace(/'/g, '');
+    const pending = pendingList || String(t.status || '').toLowerCase() === 'pending' || (/^P\d/.test(ref) && !t.post_date);
     const desc = clean(t.description || t.extended_details?.merchant?.display_name);
     const id = ref ? `amexhk:${ref}` : `amexhk:pending:${hash([tail, date, amount, desc].join('|'))}`;
     if (!ref && !pending) return null;               // 已入账却没有参考号：不推，避免以后和结单重复
@@ -167,7 +169,7 @@
     let n = 0;
     const accts = new Set();
     for (const raw of list || []) {
-      const t = convert(raw);
+      const t = convert(raw, { pendingList });
       if (!t) continue;
       accts.add(t.account_id);
       // 已推送过的已入账交易不再发；待入账的每次都发（Worker 要靠完整列表判断哪些已入账）
