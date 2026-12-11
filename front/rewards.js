@@ -59,7 +59,8 @@
   const PFC_PRIMARY = { MEDICAL: "medical", TRAVEL: "travel" };
 
   // 卡片权益返现（Dining Credit、Uber Cash、Amex Offers 等）：是发卡行给的抵扣，不扣积分
-  const BENEFIT_CREDIT = /\b(dining|hotel|resort|property|airline|uber|digital entertainment|entertainment|saks|walmart\+?|clear|equinox|lululemon|oura|resy|streaming|travel|statement|platinum|brilliant|gold|offer)\b.*\bcredit\b|\bamex offer\b|\bcredit\b.*\b(amex|american express)\b/i;
+  // Chase 的权益返现记成「XXX CREDIT $300/YEAR」这种格式（如 STUBHUB CREDIT $300/YEAR），按这个格式也认，普通退款不会长这样
+  const BENEFIT_CREDIT = /\b(dining|hotels?|resort|property|airline|uber|digital entertainment|entertainment|saks|walmart\+?|clear|equinox|lululemon|oura|resy|streaming|travel|statement|platinum|brilliant|gold|offer|stubhub|opentable|edit|lyft|peloton|doordash|dashpass|instacart)\b.*\bcredit\b|\bamex offer\b|\bcredit\b.*\b(amex|american express)\b|\bcredit\s*\$\s*\d[\d,.]*\s*\/\s*(?:year|yr|half|semi|quarter|month)\b/i;
   // 年费（Annual / Membership Fee）：不产生积分；退回的年费（负数）也不扣积分
   const ANNUAL_FEE = /annual\s*(membership\s*)?fee|membership\s*fee|card\s*member\s*fee|annual\s*card\s*fee/i;
   const isAnnualFee = (t) => ANNUAL_FEE.test(`${t.name || ""} ${t.merchant || ""} ${t.detail?.original_description || ""}`);
@@ -90,6 +91,18 @@
         { cats: ["portal"], rate: 8 },
         { cats: ["flights", "hotels"], rate: 4, note: "直接向航司 / 酒店订" },
         { cats: ["dining"], rate: 3 },
+      ],
+      // 报销额度（给「权益任务」画进度）：按该卡上的权益返现入账算用了多少。period: year = 自然年，half = 1–6 月 / 7–12 月。
+      // 按顺序认领：一笔返现只算进第一个 match 命中的额度（The Edit 排在指定酒店前面）
+      credits: [
+        { key: "edit", name: "The Edit 酒店报销", amount: 250, times: 2, period: "year", match: /\bedit\b/i,
+          note: "Chase Travel 预付 The Edit 酒店，至少 2 晚，每次入住最多 $250，一年两次" },
+        { key: "select_hotels", name: "指定酒店报销", amount: 250, period: "year", match: /\bhotels?\b|\bihg\b/i,
+          note: "Chase Travel 预付 IHG、Montage、Omni、Pendry 等指定品牌，至少 2 晚，可以和 The Edit 叠加" },
+        { key: "dining", name: "OpenTable 餐饮报销", amount: 150, period: "half", match: /\bdining\b|opentable/i,
+          note: "OpenTable 上的 Sapphire Reserve Exclusive Tables 餐厅" },
+        { key: "stubhub", name: "StubHub 报销", amount: 150, period: "half", match: /stubhub|viagogo/i,
+          note: "StubHub / viagogo 买票" },
       ] },
     csp: { name: "Sapphire Preferred", issuer: "Chase", program: "chase_ur", match: /sapphire\s*pref/i, base: 1,
       portal: /chase\s*travel/i, rules: [

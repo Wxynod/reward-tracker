@@ -90,6 +90,7 @@ The **account detail sheet** combines Plaid **Liabilities** data with the app's 
 ### Benefits
 
 - The **Bonvoy Brilliant monthly $25 dining credit** is tracked automatically, with the matching purchases listed.
+- The **Sapphire Reserve credits** sit on one card: The Edit ($250 × 2 a year), select hotels ($250 a year), OpenTable dining and StubHub ($150 each half-year). Usage comes from the statement credits posted to the card, and each credit resets on its own at the start of the year or half-year. The credit list lives in `credits` on the card in `front/rewards.js`.
 - So is the **Freedom Flex quarterly 5% rotation**, with progress towards the $1,500 cap and the activation deadline. The next quarter shows up a month early as a *Next quarter* card with its categories and activation window.
 - You can add your own tasks: a card, a date range, optional merchant keywords, and a spend amount or purchase-count target.
 

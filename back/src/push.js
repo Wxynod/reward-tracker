@@ -84,7 +84,7 @@ async function sendOne(v, sub, payload) {
 
 // ------------------------------------------------------------ 周报摘要
 const NO_SPEND = new Set(["LOAN_PAYMENTS", "TRANSFER_IN", "TRANSFER_OUT", "INCOME", "BANK_FEES"]);
-const BENEFIT_CREDIT = /\b(dining|hotel|resort|property|airline|uber|digital entertainment|entertainment|saks|walmart\+?|clear|equinox|lululemon|oura|resy|streaming|travel|statement|platinum|brilliant|gold|offer)\b.*\bcredit\b|\bamex offer\b|\bcredit\b.*\b(amex|american express)\b/i;
+const BENEFIT_CREDIT = /\b(dining|hotels?|resort|property|airline|uber|digital entertainment|entertainment|saks|walmart\+?|clear|equinox|lululemon|oura|resy|streaming|travel|statement|platinum|brilliant|gold|offer|stubhub|opentable|edit|lyft|peloton|doordash|dashpass|instacart)\b.*\bcredit\b|\bamex offer\b|\bcredit\b.*\b(amex|american express)\b|\bcredit\s*\$\s*\d[\d,.]*\s*\/\s*(?:year|yr|half|semi|quarter|month)\b/i;
 const ANNUAL_FEE = /annual\s*(membership\s*)?fee|membership\s*fee|card\s*member\s*fee|annual\s*card\s*fee/i;
 const FX_PER_USD = { CNY: 7.1, HKD: 7.8 };
 

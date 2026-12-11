@@ -593,9 +593,66 @@ function brilliantCreditCards(today) {
   }).join("");
 }
 
+// 自动任务：卡片自带的报销额度（目前是 Sapphire Reserve），额度定义在 rewards.js 的 PRODUCTS[*].credits，
+// 用了多少按这张卡上的权益返现入账算；按自然年 / 半年自动换到下一期，不用每年重新设
+function creditWindow(period, t0) {
+  const y = t0.slice(0, 4);
+  if (period === "half") {
+    const h1 = t0.slice(5, 7) <= "06";
+    return h1 ? { start: `${y}-01-01`, end: `${y}-06-30`, label: `${y} 上半年（1–6 月）` }
+      : { start: `${y}-07-01`, end: `${y}-12-31`, label: `${y} 下半年（7–12 月）` };
+  }
+  return { start: `${y}-01-01`, end: `${y}-12-31`, label: `${y} 全年` };
+}
+
+function cardCreditUsage(a, defs, t0) {
+  const posted = state.txns.filter((t) => t.account_id === a.id && R.isBenefitCredit(t))
+    .map((t) => ({ t, def: defs.find((d) => d.match.test(`${t.name || ""} ${t.merchant || ""}`)) }))
+    .filter((x) => x.def);
+  return defs.map((d) => {
+    const w = creditWindow(d.period, t0);
+    const hits = posted.filter((x) => x.def === d && x.t.date >= w.start && x.t.date <= w.end).map((x) => x.t)
+      .sort((x, y) => (x.date < y.date ? 1 : -1));
+    const total = d.amount * (d.times || 1);
+    const used = Math.max(0, Math.min(total, -hits.reduce((s, t) => s + t.amount, 0)));
+    return { d, w, hits, total, used, done: used >= total - 0.01 };
+  });
+}
+
+function cardCreditCards(t0) {
+  const mdOf = (s) => `${+s.slice(5, 7)}/${+s.slice(8)}`;
+  return creditAccounts().map((a) => {
+    const product = R.PRODUCTS[productOf(a)];
+    if (!product?.credits?.length) return "";
+    const rows = cardCreditUsage(a, product.credits, t0);
+    const allDone = rows.every((r) => r.done);
+    return `<div class="card benefit auto credits ${allDone ? "done" : ""}">
+      <div class="benefit-head">
+        <h3>${esc(product.name)} 报销额度 · ${t0.slice(0, 4)}</h3>
+        <span class="tag auto-tag">自动</span>
+      </div>
+      <div class="meta">${esc(cardNameMask(a))} · 按这张卡的报销入账自动统计 · 全年额度 1/1 重置，半年额度 1/1、7/1 重置</div>
+      ${rows.map(({ d, w, hits, total, used, done }) => {
+        const daysLeft = Math.ceil((new Date(w.end) - new Date(t0)) / 864e5);
+        const parts = [];
+        if (d.times > 1) parts.push(`${Math.min(hits.length, d.times)} / ${d.times} 次`);
+        parts.push(done ? "额度已用满" : `可用 ${fmt(total - used)}`);
+        if (!done) parts.push(`剩 ${daysLeft} 天`);
+        if (hits.length) parts.push(`最近到账 ${mdOf(hits[0].date)}`);
+        return `<div class="credit-row ${done ? "done" : ""}">
+        <div class="credit-name"><b>${esc(d.name)}</b><span>${esc(w.label)}</span></div>
+        <div class="bar"><i style="width:${((used / total) * 100).toFixed(1)}%"></i></div>
+        <div class="nums"><span>${fmt(used)} / ${fmt(total)}</span><span class="left">${esc(parts.join(" · "))}</span></div>
+        ${d.note ? `<div class="credit-note">${esc(d.note)}</div>` : ""}
+      </div>`;
+      }).join("")}
+    </div>`;
+  }).join("");
+}
+
 function renderBenefits() {
   const t0 = today();
-  const auto = brilliantCreditCards(t0) + rotationCards(t0);
+  const auto = cardCreditCards(t0) + brilliantCreditCards(t0) + rotationCards(t0);
   const list = [...state.benefits].sort((a, b) => a.end.localeCompare(b.end));
   if (!list.length) {
     $("#benefit-list").innerHTML = auto + `<div class="empty">还没有自定义权益任务。例如开卡奖励的消费门槛、每月 Uber / 餐饮 credit。</div>`;

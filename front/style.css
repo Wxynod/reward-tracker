@@ -465,6 +465,13 @@ body.editing main { padding-bottom: 120px; }
 .benefit.auto.bonvoy { border-left-color: var(--bonvoy); }
 .benefit.auto.bonvoy:not(.done) .bar > i { background: var(--bonvoy); }
 .benefit.auto.bonvoy .rotation-items li::marker { color: var(--bonvoy); }
+.credit-row { padding: 10px 0; border-top: 1px dashed var(--line); }
+.benefit .meta + .credit-row { border-top: 0; padding-top: 2px; }
+.credit-name { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; margin-bottom: 6px; font-size: 14px; }
+.credit-name span { color: var(--muted); font-size: 12px; white-space: nowrap; }
+.credit-note { color: var(--muted); font-size: 12px; margin-top: 4px; }
+.benefit.auto .credit-row.done .bar > i { background: var(--jade); }
+.benefit.auto .credit-row.done .left { color: var(--jade); }
 
 /* ------------------------------------------------ analytics */
 .an-filters { display: flex; gap: 8px; flex-wrap: wrap; margin: 4px 0 14px; }
