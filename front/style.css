@@ -2690,3 +2690,95 @@ body:has(#gsearch:not([hidden])) #txn-detail { z-index: 96; }
 }
 @media (max-width: 360px) { .gs-ft-l svg:first-child { display: none; } }
 @media (prefers-reduced-motion: reduce) { #gsearch .d-panel, #gsearch .d-backdrop, .gs-drawer, .gs-scrim { transition: none; animation: none; } }
+
+/* ------------------------------------------------ 按钮进度条（同步 / 立刻从银行刷新，btnprog.js）
+   按钮本身就是进度条：底色是轨道，.bp-fill 是已完成的部分（按 --p 从左往右裁出来，盖住边框）。
+   两层文字位置完全一样，跨过进度边界时自动换色。普通按钮（同步）填印红淡色，主按钮（刷新）填实心印红。 */
+.btn.bp-on, #btn-refresh.bp-on {
+  position: relative; isolation: isolate; overflow: visible; cursor: progress;
+  transition: width .32s cubic-bezier(.2, .8, .2, 1), background-color .2s, border-color .2s, color .2s;
+}
+.btn.bp-on:disabled { opacity: 1; cursor: progress; }
+.btn.bp-morph { transition: width .32s cubic-bezier(.2, .8, .2, 1), border-color .15s, background .15s, transform .12s ease; }
+.bp-base, .bp-fill { display: block; }
+/* 文字用 flex 居中：按钮变宽的那一下，放不下的文字两边对称地被裁掉，不会先靠左、再跳回中间 */
+.bp-txt {
+  display: flex; justify-content: center; align-items: baseline; white-space: nowrap; overflow: hidden;
+  animation: bpIn .26s .03s cubic-bezier(.2, .8, .2, 1) both;
+}
+.bp-grow .bp-txt { animation-delay: .14s; }
+.bp-txt::after { content: "\200b"; }   /* 文字还没写进去时也撑出一行高，按钮不会瞬间变矮 */
+.btn.bp-measure { transition: none !important; }
+.bp-num { display: inline-block; min-width: 4.2ch; margin-left: .38em; text-align: left; font-variant-numeric: tabular-nums; opacity: .82; }
+.bp-num[hidden] { display: none; }
+.bp-fill {
+  position: absolute; inset: -1px; z-index: 1; box-sizing: border-box;
+  padding: inherit; border: 1px solid transparent; border-radius: inherit;
+  display: flex; align-items: center; pointer-events: none;
+  clip-path: inset(0 calc(100% - var(--p, 0) * 100%) 0 0);
+}
+.bp-fill > .bp-txt { flex: 1; min-width: 0; }
+/* 进度前沿一道柔光 + 已完成部分上缓缓扫过的光泽 */
+.bp-fill::before {
+  content: ""; position: absolute; top: 0; bottom: 0; width: 16px;
+  left: calc(var(--p, 0) * (100% + 2px) - 1px); transform: translateX(-100%);
+  background: linear-gradient(90deg, transparent, var(--bp-edge));
+}
+.bp-fill::after {
+  content: ""; position: absolute; inset: 0;
+  background: linear-gradient(105deg, transparent 38%, var(--bp-sheen) 50%, transparent 62%);
+  transform: translateX(-100%); animation: bpSheen 3.4s cubic-bezier(.45, 0, .25, 1) .5s infinite;
+}
+.bp-done .bp-fill::after, .bp-fail .bp-fill::after, .bp-done .bp-fill::before { animation: none; opacity: 0; }
+@keyframes bpSheen { 62%, 100% { transform: translateX(100%); } }   /* 扫过去之后歇一会儿再扫 */
+@keyframes bpIn { from { opacity: 0; transform: translateY(3px); } }
+
+/* 普通按钮（同步）：轨道 = 原来的卡片底；完成部分 = 印红淡色，文字变印红 */
+.btn.bp-plain, .btn.bp-plain:hover { background: var(--card); border-color: var(--line); color: var(--ink); }
+.bp-plain .bp-fill {
+  background: color-mix(in srgb, var(--seal) 12%, var(--card));
+  border-color: color-mix(in srgb, var(--seal) 42%, var(--line)); color: var(--seal);
+  --bp-edge: color-mix(in srgb, var(--seal) 14%, transparent);
+  --bp-sheen: color-mix(in srgb, var(--seal) 8%, transparent);
+}
+/* 主按钮（刷新）：轨道 = 印红浅底 + 印红字；完成部分 = 实心印红 + 反白字，走满时和平常的主按钮一样 */
+.btn.primary.bp-on, .btn.primary.bp-on:hover {
+  background: color-mix(in srgb, var(--seal) 13%, var(--card));
+  border-color: color-mix(in srgb, var(--seal) 34%, var(--card)); color: var(--seal);
+}
+.btn.primary .bp-fill {
+  background: var(--seal); border-color: var(--seal); color: var(--on-accent);
+  --bp-edge: rgb(255 255 255 / .18); --bp-sheen: rgb(255 255 255 / .12);
+}
+html[data-theme="dark"] .btn.primary .bp-fill { --bp-edge: rgb(255 255 255 / .22); --bp-sheen: rgb(255 255 255 / .15); }
+
+/* 完成：前面一个对勾弹出来；失败：一个叉，按钮轻轻晃一下 */
+.bp-ok .bp-lbl::before, .bp-bad .bp-lbl::before {
+  content: ""; display: inline-block; width: .92em; height: .92em; margin-right: .32em; vertical-align: -.1em;
+  background: currentColor;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3 8.6 6.4 12 13 4.6' fill='none' stroke='%23000' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3 8.6 6.4 12 13 4.6' fill='none' stroke='%23000' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain no-repeat;
+  animation: bpPop .42s cubic-bezier(.3, 1.6, .5, 1) both;
+}
+.bp-bad .bp-lbl::before {
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4.6 4.6l6.8 6.8M11.4 4.6l-6.8 6.8' fill='none' stroke='%23000' stroke-width='2.2' stroke-linecap='round'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4.6 4.6l6.8 6.8M11.4 4.6l-6.8 6.8' fill='none' stroke='%23000' stroke-width='2.2' stroke-linecap='round'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+/* 只有图标或只有数字（手机上的同步按钮）：可以用上按钮左右的留白，按钮不用加宽；图标稍大、不留间距 */
+.bp-txt.bp-bare { margin-inline: -6px; }
+.bp-bare .bp-lbl::before { margin-right: 0; width: 1.05em; height: 1.05em; vertical-align: -.16em; }
+.bp-bare .bp-num { margin-left: 0; min-width: 0; opacity: 1; }
+@keyframes bpPop { from { transform: scale(.2); opacity: 0; } }
+.btn.bp-fail { animation: bpShake .42s cubic-bezier(.36, .07, .19, .97); }
+.btn.bp-plain.bp-fail { color: var(--seal); border-color: color-mix(in srgb, var(--seal) 42%, var(--line)); }
+@keyframes bpShake { 20% { transform: translateX(-3px); } 40% { transform: translateX(3px); } 60% { transform: translateX(-2px); } 80% { transform: translateX(1px); } }
+/* 收尾：文字淡出；普通按钮的淡色填充一起淡出，回到原样 */
+.bp-out .bp-txt { opacity: 0; transform: translateY(-2px); transition: opacity .22s, transform .22s; animation: none; }
+.bp-plain.bp-out .bp-fill { opacity: 0; transition: opacity .26s; }
+.bp-back { display: inline-block; animation: bpIn .26s cubic-bezier(.2, .8, .2, 1) both; }
+
+@media (prefers-reduced-motion: reduce) {
+  .btn.bp-on, .btn.bp-morph { transition: none; }
+  .bp-txt, .bp-back, .bp-ok .bp-lbl::before, .bp-bad .bp-lbl::before, .btn.bp-fail { animation: none; }
+  .bp-fill::after { display: none; }
+}

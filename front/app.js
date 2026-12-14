@@ -268,19 +268,46 @@ async function loadLogos() {
   catch { /* logo 拿不到时用 favicon / 字母徽章兜底 */ }
 }
 
-let syncing = false;
-async function sync(opts) {
+// 同步：Worker 一次请求同步完所有银行，中间没有进度回报，所以进度条按这台设备最近几次同步的耗时估算：
+// 预计时间到时走到约 88%，超时就慢慢逼近 95%；数据回来 → 93%，整理完 → 走满，按钮显示「✓ 已同步」。
+// 正在同步时再调用（按钮、刷新流程里定时的那两次）不会重复发请求，直接等这一次的结果（true = 成功）。
+const SYNC_MS_KEY = "rt_sync_ms";
+const syncExpected = () => { const v = +localStorage.getItem(SYNC_MS_KEY); return v > 500 && v < 120e3 ? v : 9000; };
+function syncCurve(t, T) {
+  if (t <= T) return 0.03 + 0.85 * (1 - Math.pow(1 - t / T, 2.2));
+  return 0.88 + 0.07 * (1 - Math.exp(-(t - T) / (T * 0.8)));
+}
+let syncing = null;
+function sync(opts) {
+  if (syncing) return syncing;
   const auto = opts?.auto === true;   // 按钮点击时传进来的是 click 事件，不算自动
-  if (syncing) return;
-  syncing = true;
-  const btn = $("#btn-sync");
-  btn.disabled = true; btn.textContent = "同步中…";
-  try {
-    await ingest(await api("/api/sync", { method: "POST", body: auto ? { auto: true } : undefined }));
-    const errs = state.items.filter((i) => i.error);
-    toast(errs.length ? `${errs.length} 个连接需要处理，见「账户」` : auto ? "超过 2 小时未同步，已自动同步" : "已同步");
-  } catch (e) { toast(e.message); }
-  finally { syncing = false; btn.disabled = false; btn.textContent = "同步"; }
+  const L = RT_UTIL.L;
+  // 第二个候选是空文案：变宽会挤到别的按钮（手机）或让顶部折行时，只显示百分比和 ✓ / ✕
+  const lb = { run: [L("同步中", "Syncing"), ""], ok: [L("已同步", "Synced"), ""], bad: [L("同步失败", "Sync failed"), ""] };
+  const bar = RT_BTNPROG.run($("#btn-sync"), {
+    idle: "同步",
+    sizes: [[lb.run, "99%"], [lb.ok, "", "ok"], [lb.bad, "", "bad"]],
+  });
+  const t0 = performance.now(), T = syncExpected();
+  bar.drive(() => ({ p: syncCurve(performance.now() - t0, T), label: lb.run, num: "%" }));
+  syncing = (async () => {
+    try {
+      const data = await api("/api/sync", { method: "POST", body: auto ? { auto: true } : undefined });
+      const ms = performance.now() - t0;   // 记下这次的耗时（滑动平均），下次的进度条更准
+      try { localStorage.setItem(SYNC_MS_KEY, String(Math.round(0.6 * syncExpected() + 0.4 * ms))); } catch { /* ignore */ }
+      bar.set(0.93);
+      await ingest(data);
+      const errs = state.items.filter((i) => i.error);
+      toast(errs.length ? `${errs.length} 个连接需要处理，见「账户」` : auto ? "超过 2 小时未同步，已自动同步" : "已同步");
+      bar.finish(lb.ok);
+      return true;
+    } catch (e) {
+      toast(e.message);
+      bar.fail(lb.bad);
+      return false;
+    } finally { syncing = null; }
+  })();
+  return syncing;
 }
 
 // 打开网页（或从后台切回来）时：距上次同步超过 2 小时就马上同步一次。
@@ -1134,19 +1161,60 @@ async function saveEdit() {
   await saveRewards(next, `已保存：${parts.join("，")}`);
 }
 
-// 让 Plaid 马上去银行抓数据，然后分两次自动同步（银行慢的话第二次能补上）
+// 让 Plaid 马上去银行抓数据，然后分两次自动同步（银行慢的话第二次能补上）。
+// 按钮变成进度条，按真实时间走：请求 → 等银行（第 45 秒先同步一次）→ 第 2 分钟最后同步 → 「✓ 已刷新」。
+// 时间按墙上时钟算：页面在后台被暂停、回来时定时器晚到，也会马上补上该做的同步。
+const REFRESH_FIRST_MS = 45000, REFRESH_TOTAL_MS = 120000;
+let refreshing = false;
 async function refreshFromBank() {
-  const btn = $("#btn-refresh");
-  btn.disabled = true; btn.textContent = "已请求银行刷新…";
+  if (refreshing) return;
+  refreshing = true;
+  const L = RT_UTIL.L;
+  // 文案给几个候选（长 → 短）：手机上按钮宽度由布局决定，挑放得下的最长那个
+  const lb = {
+    req: L("请求中", ["Requesting", "Request"]),
+    wait: L(["银行刷新中", "刷新中", ""], ["Refreshing", "Refresh", ""]),
+    fin: L(["收尾同步", "同步中"], ["Finishing", "Syncing"]),
+    ok: L("已刷新", ["Refreshed", "Done"]),
+    bad: L(["刷新失败", "失败"], ["Refresh failed", "Failed"]),
+    syncBad: L(["同步失败", "失败"], ["Sync failed", "Failed"]),
+  };
+  const bar = RT_BTNPROG.run($("#btn-refresh"), {
+    idle: "立刻从银行刷新", variant: "primary",
+    sizes: [[lb.req], [lb.wait, "1:58"], [lb.fin], [lb.ok, "", "ok"], [lb.bad, "", "bad"], [lb.syncBad, "", "bad"]],
+  });
+  const t0 = Date.now();
+  let phase = "request", tReq = 0, tFinal = 0;
+  const clock = (ms) => { const s = Math.max(0, Math.ceil(ms / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; };
+  bar.drive(() => {
+    const t = Date.now() - t0;
+    if (phase === "request") return { p: 0.05 * (1 - Math.exp(-t / 700)), label: lb.req, num: "" };
+    if (phase === "wait") return { p: 0.05 + 0.9 * Math.min(1, (t - tReq) / Math.max(1, REFRESH_TOTAL_MS - tReq)), label: lb.wait, num: clock(REFRESH_TOTAL_MS - t) };
+    return { p: 0.95 + 0.04 * (1 - Math.exp(-(Date.now() - tFinal) / 4000)), label: lb.fin, num: "" };
+  });
+  const until = (ms) => new Promise((res) => {
+    const check = () => { if (Date.now() - t0 >= ms) { document.removeEventListener("visibilitychange", check); res(); } else setTimeout(check, Math.min(1000, ms - (Date.now() - t0))); };
+    document.addEventListener("visibilitychange", check);
+    check();
+  });
   try {
-    const { results } = await api("/api/refresh", { method: "POST" });
+    let results;
+    try { ({ results } = await api("/api/refresh", { method: "POST" })); }
+    catch (e) { toast(e.message); bar.fail(lb.bad); return; }
     const bad = results.filter((r) => !r.ok);
+    if (!results.length || bad.length === results.length) {   // 一家都没请求成功：不用再等两分钟
+      toast(bad.length ? `${bad.map((r) => r.institution).join("、")} 刷新失败：${bad[0].error}` : "没有可以刷新的银行连接");
+      bar.fail(lb.bad);
+      return;
+    }
     toast(bad.length ? `${bad.map((r) => r.institution).join("、")} 刷新失败：${bad[0].error}` : "已请求刷新，约 1 分钟后自动同步");
-    setTimeout(sync, 45000);
-    setTimeout(() => { sync(); btn.disabled = false; btn.textContent = "立刻从银行刷新"; }, 120000);
-  } catch (e) {
-    toast(e.message); btn.disabled = false; btn.textContent = "立刻从银行刷新";
-  }
+    tReq = Date.now() - t0; phase = "wait";
+    until(REFRESH_FIRST_MS).then(() => sync());
+    await until(REFRESH_TOTAL_MS);
+    phase = "final"; tFinal = Date.now();
+    if (await sync()) bar.finish(lb.ok);
+    else bar.fail(lb.syncBad);
+  } finally { refreshing = false; }
 }
 
 async function resync() {
