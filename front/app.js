@@ -229,8 +229,10 @@ async function api(path, { method = "GET", body } = {}) {
 let ingestVersion = 0;
 async function ingest(data) {
   const version = ++ingestVersion;
+  window.RT_BOOT?.stage("rates");
   await Promise.all([pulseRates.prepare(data), hkdRates.prepare(data)]);
   if (version !== ingestVersion) return;
+  window.RT_BOOT?.stage("render");
   state.env = data.env;
   state.txns = data.transactions.map(normTxn);
   state.benefits = data.benefits || [];
@@ -250,9 +252,21 @@ async function ingest(data) {
   renderFetchTimes();
 }
 
+// 打开页面时（开屏进度条还在）：logo 和卡面图片也等一等（最多 4 秒）再收起开屏，进场动画在收起时播放，
+// 不会先看到空白 logo、卡面再一块块冒出来。之后再调用 load()（登录、连接银行后）照旧不等。
 async function load() {
   loadFontKey();
+  const boot = window.RT_BOOT?.active ? RT_BOOT : null;
+  boot?.stage("data");
   await ingest(await api("/api/data"));
+  if (boot) {
+    boot.stage("extras", 2);
+    const extras = [loadLogos(), window.RT_CARDS?.loadImages()].map((p) => Promise.resolve(p).catch(() => {}).finally(boot.tick));
+    const all = await Promise.race([Promise.all(extras).then(() => true), new Promise((r) => setTimeout(r, 4000, false))]);
+    await boot.done(all);
+    animateIn($(".tab.active"));
+    return;
+  }
   animateIn($(".tab.active"));
   loadLogos();
   window.RT_CARDS?.loadImages();
@@ -1373,6 +1387,7 @@ function showLogin(msg) {
   err.hidden = !msg; err.textContent = msg || "";
   $('#login-form [name="password"]').value = "";
   $('#login-form [name="username"]').focus();
+  window.RT_BOOT?.done();
 }
 
 function showApp() {
@@ -1520,7 +1535,8 @@ $("#r-month").value = $("#f-month").value;
 render();
 if (cfg.token) {
   showApp();
-  if (!resumeOAuth()) load().then(autoSync).catch((e) => toast(e.message));
+  if (!resumeOAuth()) load().then(autoSync).catch((e) => { window.RT_BOOT?.done(); toast(e.message); });
+  else window.RT_BOOT?.done();
 } else {
   showLogin();
 }
