@@ -1337,14 +1337,26 @@ function dueChip(a) {
 function balanceText(a) {
   return a.fx ? fmtOrig(a.orig.balance_current, a.orig_currency) : moneyText(a.balance_current, a);
 }
+// 已用额度。各来源的正负号不一样：Plaid、交易累计、Amex 网银快照里欠款是正数；汇丰网银快照（ledgerBalance）里欠款是负数
+// （-HK$338.20 = 欠 338.20）。所以不看来源，拿「额度 − 可用额度」对一下：余额的哪个方向和它吻合，就按哪个方向算欠款。
+// 没有可用额度时按正数 = 欠款。负数欠款按 0 算（多还了钱）。
+function usedCredit(a) {
+  const bal = (a.fx ? toUSD(a.orig.balance_current, a.fx.rate) : a.balance_current) || 0;
+  const lim = a.limit, avail = a.balance_available;
+  if (lim && avail != null && bal < 0) {
+    const byAvail = lim - avail;
+    if (Math.abs(byAvail + bal) < Math.abs(byAvail - bal)) return -bal;
+  }
+  return Math.max(0, bal);
+}
 function limitBar(a) {
-  const used = Math.max(0, a.fx ? toUSD(a.orig.balance_current, a.fx.rate) : a.balance_current || 0), lim = a.limit;
+  const used = usedCredit(a), lim = a.limit;
   const pct = Math.min(100, (used / lim) * 100);
   const avail = a.balance_available != null ? a.balance_available : lim - used;
   const level = pct < 30 ? "ok" : pct < 70 ? "mid" : "high";
   return `<div class="limit ${level}">
     <div class="limit-track"><i style="width:${pct.toFixed(1)}%"></i><span class="mark" title="30% 使用率"></span></div>
-    <div class="limit-nums"><span>已用 ${pct.toFixed(0)}%${level === "high" ? " · 偏高" : ""}</span><span>可用 ${esc(moneyText(avail, a, true))}</span></div>
+    <div class="limit-nums"><span>已用 ${pct > 0 && pct < 0.5 ? "&lt;1" : pct.toFixed(0)}%${level === "high" ? " · 偏高" : ""}</span><span>可用 ${esc(moneyText(avail, a, true))}</span></div>
   </div>`;
 }
 
@@ -1411,12 +1423,33 @@ function placeTabInk(instant) {
 
 // 进入一个标签页（或首次拿到数据）时，给它 1 秒的 anim-in：进度条、额度条、柱子在这段时间里长出来。
 // 只在进入时播放——之后搜索、筛选引起的重画不会让动画重放。
-const animTimers = new WeakMap();
+// 动画进行中数据又重画（logo、卡面图片、自动同步回来都会整块重画 innerHTML）时，新画出来的条会从 0 重新长、
+// 1.1 秒一到 anim-in 被去掉又直接跳满，看起来就是一顿一顿的。所以重画后把新元素的进场动画拨到已经走到的时间点，接着播。
+const animTimers = new WeakMap(), animStart = new WeakMap();
+const ENTER_ANIMS = new Set(["growX", "colIn", "riseY", "appIn"]);
+function catchUpAnims() {
+  if (!document.timeline || !document.body.getAnimations) return;
+  for (const tab of document.querySelectorAll(".anim-in")) {
+    const t0 = animStart.get(tab);
+    if (t0 == null) continue;
+    const elapsed = document.timeline.currentTime - t0;
+    for (const an of tab.getAnimations({ subtree: true })) {
+      if (!ENTER_ANIMS.has(an.animationName)) continue;
+      if (an.currentTime != null && an.currentTime < elapsed - 20) an.currentTime = elapsed;
+    }
+  }
+}
+const animObs = typeof MutationObserver === "function" ? new MutationObserver(catchUpAnims) : null;
 function animateIn(el) {
   if (!el) return;
   clearTimeout(animTimers.get(el));
   el.classList.remove("anim-in"); void el.offsetWidth; el.classList.add("anim-in");
-  animTimers.set(el, setTimeout(() => el.classList.remove("anim-in"), 1100));
+  animStart.set(el, document.timeline?.currentTime ?? null);
+  animObs?.observe(el, { childList: true, subtree: true });
+  animTimers.set(el, setTimeout(() => {
+    el.classList.remove("anim-in");
+    if (!document.querySelector(".anim-in")) animObs?.disconnect();
+  }, 1100));
 }
 
 let toastTimer;
