@@ -351,10 +351,12 @@
     catch (err) { el.hidden = true; toast(`日历打不开：${err.message}`); console.error(err); return; }
     document.documentElement.classList.add("d-lock");
     requestAnimationFrame(() => { el.classList.add("open"); el.querySelector(".d-panel").focus({ preventScroll: true }); });
+    RT_UTIL.backOpen("cal", close);
   }
   function close() {
     const el = document.getElementById("bill-cal");
     if (!el || el.hidden) return;
+    RT_UTIL.backClose("cal");
     el.classList.remove("open");
     document.documentElement.classList.remove("d-lock");
     setTimeout(() => { el.hidden = true; }, 240);

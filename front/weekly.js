@@ -601,10 +601,12 @@
     paint();
     document.documentElement.classList.add("d-lock");
     requestAnimationFrame(() => { el.classList.add("open"); el.querySelector(".d-panel").focus({ preventScroll: true }); });
+    RT_UTIL.backOpen("weekly", close);
   }
   function close() {
     const el = document.getElementById("weekly");
     if (!el || el.hidden) return;
+    RT_UTIL.backClose("weekly");
     el.classList.remove("open");
     document.documentElement.classList.remove("d-lock");
     setTimeout(() => { el.hidden = true; }, 240);

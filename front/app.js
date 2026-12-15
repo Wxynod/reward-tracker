@@ -1263,7 +1263,9 @@ function toggleSettings(open) {
     panel.scrollTop = 0;
     void panel.offsetHeight; // 强制重排，保证过渡从收起状态开始
     panel.classList.add("open");
+    RT_UTIL.backOpen("settings", () => toggleSettings(false));
   } else {
+    RT_UTIL.backClose("settings");
     panel.classList.remove("open");
     settingsTimer = setTimeout(() => { if (!settingsOpen()) panel.hidden = true; }, 300);
   }
@@ -1469,6 +1471,29 @@ function animateIn(el) {
   }, 1100));
 }
 
+// 切换标签页。dir = 1 / -1：手机左右滑过来的，新页面从对应那一侧滑进来（没有 dir 时照旧从下往上淡入）。
+// 每个标签页记住自己的滚动位置：从交易翻到很下面再切去积分，积分从头看；切回交易还在原来的地方。
+const tabScroll = {};
+function switchTab(b, dir = 0) {
+  const cur = $(".tabs button.active");
+  if (!b || b === cur) return;
+  // 标签栏吸顶时的位置（用标签栏前面那个不动的占位量，吸住以后标签栏自己的位置不准）：新页面至少从这里开始
+  const anchor = $(".tabs-sentinel") || $(".tabs");
+  const stick = anchor.getBoundingClientRect().top + scrollY;
+  if (cur) tabScroll[cur.dataset.tab] = scrollY;
+  $$(".tabs button").forEach((x) => { x.classList.toggle("active", x === b); x.setAttribute("aria-selected", String(x === b)); });
+  $$(".tab").forEach((t) => { t.classList.toggle("active", t.id === `tab-${b.dataset.tab}`); t.classList.remove("slide-next", "slide-prev"); });
+  const page = $(`#tab-${b.dataset.tab}`);
+  if (dir) page.classList.add(dir > 0 ? "slide-next" : "slide-prev");
+  const saved = tabScroll[b.dataset.tab];
+  const top = scrollY > stick ? Math.max(stick, Math.min(saved ?? stick, document.documentElement.scrollHeight)) : Math.min(scrollY, saved ?? scrollY);
+  scrollTo({ top, behavior: "auto" });
+  animateIn(page);
+  placeTabInk();
+  // 窄屏英文标签栏可横向滑动：切到边缘的标签时把它滑进视野
+  b.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "smooth" });
+}
+
 let toastTimer;
 function toast(msg) {
   const el = $("#toast");
@@ -1478,13 +1503,12 @@ function toast(msg) {
 
 function bind() {
   $$(".tabs button").forEach((b) => b.addEventListener("click", () => {
-    if (b.classList.contains("active")) return;
-    $$(".tabs button").forEach((x) => x.classList.toggle("active", x === b));
-    $$(".tab").forEach((t) => t.classList.toggle("active", t.id === `tab-${b.dataset.tab}`));
-    animateIn($(`#tab-${b.dataset.tab}`));
-    placeTabInk();
-    // 窄屏英文标签栏可横向滑动：点到边缘的标签时把它滑进视野
-    b.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "smooth" });
+    // 再点一下当前标签：回到这一页顶部（手机上标签栏吸顶，翻到很下面时一点就回去）
+    if (b.classList.contains("active")) {
+      if (scrollY > 0) scrollTo({ top: 0, behavior: RT_UTIL.reduced() ? "auto" : "smooth" });
+      return;
+    }
+    switchTab(b);
   }));
   // 标签下划线滑动：可见、换语言、窗口变化时都重新定位
   const nav = $(".tabs");

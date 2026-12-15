@@ -225,7 +225,11 @@
       }
     });
 
-    RT_UTIL.swipeToClose(el, close, { fadeBackdrop: true });   // 手机：下拉关闭
+    // 手机：下拉关闭；左右滑翻上一笔 / 下一笔
+    RT_UTIL.swipeToClose(el, close, { fadeBackdrop: true, step: {
+      can: (d) => { const ids = listIds(), i = ids.indexOf(current); return i >= 0 && !!ids[i + d]; },
+      go: step,
+    } });
     return el;
   }
 
@@ -257,11 +261,13 @@
     el.hidden = false;
     document.documentElement.classList.add("d-lock");
     requestAnimationFrame(() => { el.classList.add("open"); el.querySelector(".d-panel").focus({ preventScroll: true }); });
+    RT_UTIL.backOpen("txn", close);
   }
 
   function close() {
     const el = document.getElementById("txn-detail");
     if (!el || el.hidden) return;
+    RT_UTIL.backClose("txn");
     el.classList.remove("open");
     const panel = el.querySelector(".d-panel");
     panel.style.transform = "";

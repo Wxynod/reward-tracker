@@ -169,10 +169,12 @@
     el.hidden = false;
     document.documentElement.classList.add("d-lock");
     requestAnimationFrame(() => el.classList.add("open"));
+    RT_UTIL.backOpen("face", closePicker);
   }
   function closePicker() {
     const el = document.getElementById("face-picker");
-    if (!el) return;
+    if (!el || el.hidden) return;
+    RT_UTIL.backClose("face");
     el.classList.remove("open");
     document.documentElement.classList.remove("d-lock");
     setTimeout(() => { el.hidden = true; }, 220);

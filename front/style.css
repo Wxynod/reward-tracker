@@ -2863,3 +2863,59 @@ html[data-theme="dark"] .btn.primary .bp-fill { --bp-edge: rgb(255 255 255 / .22
   .bp-txt, .bp-back, .bp-ok .bp-lbl::before, .bp-bad .bp-lbl::before, .btn.bp-fail { animation: none; }
   .bp-fill::after { display: none; }
 }
+
+/* ================================================================ 手机手势（mobile.js）
+   左右滑切标签、下拉同步、标签栏吸顶、抽屉里左右滑翻页。只在窄屏触屏上生效，电脑不变。 */
+/* 切标签：左右滑过来时，新页面从对应那一侧滑进来 */
+.tab.active.slide-next { animation: tabInNext .34s cubic-bezier(.2, .85, .25, 1); }
+.tab.active.slide-prev { animation: tabInPrev .34s cubic-bezier(.2, .85, .25, 1); }
+@keyframes tabInNext { from { opacity: 0; transform: translateX(28%); } to { opacity: 1; transform: none; } }
+@keyframes tabInPrev { from { opacity: 0; transform: translateX(-28%); } to { opacity: 1; transform: none; } }
+.tabs-sentinel { height: 0; }
+
+/* 下拉同步的小圆圈：从屏幕顶上落下来，拉够了变红，松手后转圈直到同步完 */
+.ptr {
+  position: fixed; left: 50%; top: env(safe-area-inset-top, 0px); z-index: 60; pointer-events: none;
+  display: flex; align-items: center; gap: 8px; padding: 6px 12px 6px 6px; border-radius: 999px;
+  background: var(--card); border: 1px solid var(--line); color: var(--muted); font-size: 13px; line-height: 1;
+  box-shadow: 0 8px 24px rgb(var(--sh) / calc(.16 * var(--sha)));
+  transform: translate(-50%, -60px); opacity: 0; visibility: hidden;
+  transition: transform .3s cubic-bezier(.2, .85, .25, 1), opacity .2s ease, visibility 0s linear .3s;
+}
+.ptr.on { visibility: visible; transition: none; }
+.ptr.spin, .ptr.on:not(.armed):not(.spin) { transition: transform .1s linear; }
+.ptr-dot { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; background: var(--paper); }
+.ptr-ring { stroke-dasharray: 0 100; transform: rotate(-90deg); transform-origin: 12px 12px; opacity: .9; }
+.ptr-arrow { transition: transform .2s ease; transform-origin: 12px 12px; }
+.ptr.armed { color: var(--seal); }
+.ptr.armed .ptr-arrow { transform: rotate(180deg); }
+.ptr.spin { color: var(--seal); }
+.ptr.spin .ptr-arrow { opacity: 0; }
+.ptr.spin .ptr-ring { stroke-dasharray: 60 100; animation: ptrSpin .8s linear infinite; }
+@keyframes ptrSpin { to { transform: rotate(270deg); } }
+
+@media (max-width: 640px) and (pointer: coarse) {
+  /* 关掉浏览器自带的下拉刷新（会整页重新载入），换成上面的下拉同步 */
+  html, body { overscroll-behavior-y: contain; }
+  /* 竖着滚、双指缩放照旧交给浏览器；横着滑由 mobile.js 接管 */
+  #app { touch-action: pan-y pinch-zoom; }
+  /* 标签栏吸顶：往下翻时贴在屏幕顶上，半透明毛玻璃底；吸住以后下面加一条细线 */
+  .tabs {
+    position: sticky; top: 0; z-index: 25;
+    background: color-mix(in srgb, var(--paper) 86%, transparent);
+    -webkit-backdrop-filter: saturate(1.4) blur(14px); backdrop-filter: saturate(1.4) blur(14px);
+    box-shadow: 0 1px 0 transparent; transition: box-shadow .2s ease;
+  }
+  .tabs.stuck { box-shadow: 0 1px 0 var(--line); }
+  /* 提示条避开底部横条（Home Indicator） */
+  #toast { bottom: calc(24px + env(safe-area-inset-bottom, 0px)); }
+}
+/* 抽屉里左右滑翻页时，内容只做横向移动，不出横向滚动条 */
+@media (max-width: 640px) {
+  #txn-detail .d-panel, #acct-detail .d-panel { overflow-x: clip; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tab.active.slide-next, .tab.active.slide-prev { animation: none; }
+  .ptr, .ptr-arrow { transition: none; }
+  .ptr.spin .ptr-ring { animation: none; stroke-dasharray: 100 100; }
+}

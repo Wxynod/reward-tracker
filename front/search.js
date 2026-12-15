@@ -373,10 +373,12 @@
       if (matchMedia("(hover: hover) and (pointer: fine)").matches) { q.focus({ preventScroll: true }); q.select(); }
       else el.querySelector(".d-panel").focus({ preventScroll: true });
     });
+    RT_UTIL.backOpen("search", close);
   }
   function close() {
     const el = document.getElementById("gsearch");
     if (!el || el.hidden) return;
+    RT_UTIL.backClose("search");
     el.classList.remove("open");
     if (!document.querySelector("#weekly:not([hidden])")) document.documentElement.classList.remove("d-lock");
     setTimeout(() => { el.hidden = true; ui.open = null; document.getElementById("btn-search")?.focus({ preventScroll: true }); }, 240);

@@ -211,7 +211,11 @@
     });
     el.addEventListener("change", (e) => { if (e.target.closest("[data-ad-chooser]")) RT_CARDS.handleChooserFile(e, current); });
 
-    RT_UTIL.swipeToClose(el, close);   // 手机：下拉关闭
+    // 手机：下拉关闭；左右滑换上一个 / 下一个账户
+    RT_UTIL.swipeToClose(el, close, { step: {
+      can: (d) => { const ids = listIds(), i = ids.indexOf(current); return i >= 0 && !!ids[i + d]; },
+      go: step,
+    } });
     RT_CARDS.onChange(() => paint());
     return el;
   }
@@ -247,10 +251,12 @@
       el.querySelector(".d-panel").focus({ preventScroll: true });
       if (face) setTimeout(() => el.querySelector("[data-ad-chooser]")?.scrollIntoView({ block: "start", behavior: "smooth" }), 300);
     });
+    RT_UTIL.backOpen("acct", close);
   }
   function close() {
     const el = document.getElementById("acct-detail");
     if (!el || el.hidden) return;
+    RT_UTIL.backClose("acct");
     el.classList.remove("open");
     el.querySelector(".d-panel").style.transform = "";
     if (!document.querySelector("#bill-cal.open")) document.documentElement.classList.remove("d-lock");
