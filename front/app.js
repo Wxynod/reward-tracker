@@ -260,8 +260,10 @@ async function load() {
   boot?.stage("data");
   await ingest(await api("/api/data"));
   if (boot) {
-    boot.stage("extras", 2);
-    const extras = [loadLogos(), window.RT_CARDS?.loadImages()].map((p) => Promise.resolve(p).catch(() => {}).finally(boot.tick));
+    const LOGOS = "/api/logos", IMGS = "/api/cardimgs · /api/cardlib";
+    boot.stage("extras", [LOGOS, IMGS]);
+    const extras = [[LOGOS, loadLogos()], [IMGS, window.RT_CARDS?.loadImages()]]
+      .map(([name, p]) => Promise.resolve(p).catch(() => {}).finally(() => boot.tick(name)));
     const all = await Promise.race([Promise.all(extras).then(() => true), new Promise((r) => setTimeout(r, 4000, false))]);
     await boot.done(all);
     animateIn($(".tab.active"));

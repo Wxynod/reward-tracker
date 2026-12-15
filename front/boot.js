@@ -16,15 +16,13 @@
   const reduce = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
   let en = false;
   try { en = localStorage.getItem("rt_lang") === "en"; } catch { /* 隐私模式 */ }
-  const LABEL = {
-    scripts: ["正在加载页面", "Loading the app"],
-    data: ["正在读取账户和交易", "Loading accounts and transactions"],
-    rates: ["正在获取汇率", "Getting exchange rates"],
-    render: ["正在整理页面", "Laying out your dashboard"],
-    extras: ["正在载入卡面和商户图标", "Loading card images and logos"],
-    done: ["完成", "Ready"],
+  // 文字写正在读的是哪个组件：脚本文件名、接口路径；extras 列出还没回来的几个
+  const READ = en ? "Loading " : "读取 ";
+  const NAME = {
+    data: "/api/data",
+    rates: en ? "fx.js (CNY / HKD rates)" : "fx.js（人民币 / 港币汇率）",
+    render: en ? "app.js (rendering)" : "app.js（渲染页面）",
   };
-  const label = (k) => LABEL[k][en ? 1 : 0];
 
   // 和 app.js 的 cfg.token 一样的判断：有没过期的登录就会接着读数据
   let signedIn = false;
@@ -73,27 +71,61 @@
     paint(startOf[cur] + spanOf(cur) * inStage());
     raf = requestAnimationFrame(frame);
   }
+  function show(t) {
+    txt.textContent = t;
+    el.setAttribute("aria-valuetext", t);
+  }
+  let pending = [];   // extras 里还没回来的组件
   function setLabel(k) {
-    txt.textContent = label(k);
-    el.setAttribute("aria-valuetext", label(k));
+    if (k === "done") return show(en ? "Done" : "完成");
+    if (k === "scripts") return show(READ + (scriptName || "index.html"));
+    if (k === "extras") return show(READ + pending.join(" · "));
+    show(READ + NAME[k]);
   }
 
+  // 正在读的脚本：解析器插进来、还没加载完的最后一个 <script src>
+  const fileOf = (src) => { try { return new URL(src, location.href).pathname.split("/").pop() || src; } catch { return src; } };
+  let scriptName = "";
+  const loading = new Set();
+  const seen = new WeakSet();
+  // 只看新插进来的 <script>（开屏自己的文字变化也是 DOM 变化，不能每次都重新扫，否则会自己触发自己）
+  function scanScripts(records) {
+    if (records && !records.some((r) => [...r.addedNodes].some((n) => n.nodeName === "SCRIPT"))) return;
+    for (const sc of document.querySelectorAll("script[src]")) {
+      if (seen.has(sc) || sc === document.currentScript || /boot\.js/.test(sc.src)) continue;
+      seen.add(sc); loading.add(sc); scriptName = fileOf(sc.src);
+    }
+    if (cur === "scripts" && !finished) setLabel("scripts");
+  }
+  const mo = typeof MutationObserver === "function" ? new MutationObserver(scanScripts) : null;
+  mo?.observe(document.documentElement, { childList: true, subtree: true });
+  document.addEventListener("DOMContentLoaded", () => mo?.disconnect());
+
   // 换到下一段：上一段记下耗时；只会往前走，不会退回
+  // count：这一段分几份；也可以给组件名的数组，每份回来时 tick(名字)，文字里去掉它
   function stage(name, count = 0) {
     if (finished || !(name in startOf) || ORDER.indexOf(name) < ORDER.indexOf(cur)) return;
     const now = performance.now();
     if (name !== cur) { took[cur] = now - t0; t0 = now; cur = name; }
-    parts = count; partsDone = 0;
+    pending = Array.isArray(count) ? count.slice() : [];
+    parts = Array.isArray(count) ? count.length : count; partsDone = 0;
     setLabel(name);
     if (!raf) raf = requestAnimationFrame(frame);
   }
-  function tick() { if (!finished && cur !== "scripts") partsDone++; }
+  function tick(name) {
+    if (finished || cur === "scripts") return;
+    partsDone++;
+    if (name != null) { pending = pending.filter((x) => x !== name); if (pending.length) setLabel(cur); }
+  }
 
   // 后面的脚本加载完 / 失败（load、error 不冒泡，在捕获阶段听）
   function onRes(e) {
     if (e.target && e.target.tagName === "SCRIPT" && e.target.src) {
       scriptsDone++;
       if (scriptsDone > scriptsTotal) scriptsTotal = scriptsDone;
+      loading.delete(e.target);
+      const still = [...loading];
+      if (still.length) scriptName = fileOf(still[still.length - 1].src);
     }
   }
   document.addEventListener("load", onRes, true);
