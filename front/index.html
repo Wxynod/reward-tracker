@@ -18,7 +18,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="fonts/cdhs.css?v=20261207e" media="print" onload="this.media='all'">
-  <link rel="stylesheet" href="style.css?v=20261215c">
+  <link rel="stylesheet" href="style.css?v=20261215e">
 </head>
 <body>
   <!-- 开屏加载进度（boot.js）。data-scripts = boot.js 之后、app.js 之前的 <script src> 个数，加减脚本时一起改 -->
@@ -26,11 +26,11 @@
     <div class="boot-in">
       <img class="boot-icon" src="apple-touch-icon.png?v=20261127a" alt="" width="68" height="68">
       <p class="boot-name">Reward Tracker</p>
-      <div class="boot-track"><i class="boot-fill"></i></div>
-      <div class="boot-meta"><span class="boot-stage"></span><span class="boot-pct">0%</span></div>
+      <div class="boot-bar"><div class="boot-steps"><div class="boot-track"><i class="boot-fill"></i></div><ol class="boot-nodes"></ol></div><span class="boot-pct">0%</span></div>
+      <div class="boot-term" aria-hidden="true"></div>
     </div>
   </div>
-  <script src="boot.js?v=20261215c"></script>
+  <script src="boot.js?v=20261215e"></script>
   <!-- Plaid 放在开屏之后：它在 <head> 里会挡住首帧，开屏要等它下载完才看得到 -->
   <script src="https://cdn.plaid.com/link/v2/stable/link-initialize.js"></script>
   <section id="login" class="login" hidden>
@@ -249,7 +249,7 @@
   <script src="ignore.js?v=20261207e"></script>
   <script src="fx.js?v=20261207e"></script>
   <script src="btnprog.js?v=20261214a"></script>
-  <script src="app.js?v=20261215c"></script>
+  <script src="app.js?v=20261215e"></script>
   <script src="detail.js?v=20261215b"></script>
   <script src="search.js?v=20261207e"></script>
   <script src="acct.js?v=20261215b"></script>

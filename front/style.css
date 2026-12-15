@@ -222,19 +222,59 @@ dialog h2 { margin: 0; font-size: 20px; }
   animation: bootSheen 1.4s ease-in-out infinite;
 }
 .boot-full .boot-fill::after { animation: none; opacity: 0; }
-.boot-meta {
-  width: 100%; display: flex; justify-content: space-between; align-items: flex-start; gap: 12px;
-  font-size: 12.5px; font-family: var(--font-mono); color: var(--muted); letter-spacing: .04em; min-height: 1.6em;
+.boot-bar { width: 100%; display: flex; align-items: flex-start; gap: 22px; margin-top: 4px; }
+.boot-pct { flex: none; min-width: 3.2em; margin-top: 1px; text-align: right; font-size: 12px; line-height: 1; color: var(--muted); font-variant-numeric: tabular-nums; }
+.boot-full .boot-pct { color: var(--jade); }
+/* 节点：等距排在进度条上，读完一段点亮一个；正在读的那个外圈一闪一闪 */
+.boot-steps { position: relative; flex: 1; height: 34px; }
+.boot-steps .boot-track { position: absolute; left: 0; right: 0; top: 4px; }
+.boot-nodes { list-style: none; margin: 0; padding: 0; }
+.boot-nodes li { position: absolute; top: 0; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.boot-nodes b {
+  position: relative; width: 11px; height: 11px; border-radius: 50%; box-sizing: border-box;
+  background: var(--paper); border: 2px solid var(--track);
+  transition: background .25s ease, border-color .25s ease, transform .25s cubic-bezier(.2, .8, .2, 1);
 }
-.boot-stage { min-width: 0; overflow-wrap: anywhere; }
-.boot-pct { flex: none; font-variant-numeric: tabular-nums; }
+.boot-nodes span { font-size: 10.5px; line-height: 1; letter-spacing: .04em; color: var(--muted); opacity: .55; white-space: nowrap; transition: opacity .25s ease, color .25s ease; }
+.boot-nodes li.cur b { border-color: var(--seal); }
+.boot-nodes li.cur b::after { content: ""; position: absolute; inset: -5px; border-radius: 50%; border: 1.5px solid var(--seal); animation: bootPing 1.2s ease-out infinite; }
+.boot-nodes li.cur span { opacity: .9; }
+.boot-nodes li.on b { background: var(--seal); border-color: var(--seal); transform: scale(1.12); box-shadow: 0 0 0 3px color-mix(in srgb, var(--seal) 18%, transparent); }
+.boot-nodes li.on span { color: var(--ink); opacity: .85; }
+.boot-full .boot-nodes li.on b { background: var(--jade); border-color: var(--jade); box-shadow: 0 0 0 3px color-mix(in srgb, var(--jade) 18%, transparent); }
+.boot-full .boot-fill { background: var(--jade); }
+@keyframes bootPing { from { opacity: .7; transform: scale(.6); } to { opacity: 0; transform: scale(1.35); } }
+/* 小终端：背景透明（和开屏同色），最新一行在最下面，旧行往上滚；上边缘和右边缘渐隐 */
+.boot-term {
+  --lh: 18px;
+  width: 100%; height: calc(var(--lh) * 4); margin-top: 2px; overflow: hidden;
+  display: flex; flex-direction: column; justify-content: flex-end;
+  font-family: var(--font-mono); font-size: 11.5px; line-height: var(--lh); color: var(--muted);
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 62%), linear-gradient(to right, #000 82%, transparent);
+  -webkit-mask-composite: source-in;
+  mask-image: linear-gradient(to bottom, transparent 0, #000 62%), linear-gradient(to right, #000 82%, transparent);
+  mask-composite: intersect;
+}
+.boot-line { flex: none; white-space: nowrap; animation: bootLine .22s ease-out both; }
+.boot-line .bl-p { color: var(--seal); }
+.boot-line .bl-v { color: var(--ink); opacity: .7; }
+.boot-line .bl-s { font-variant-numeric: tabular-nums; }
+.boot-line.ok .bl-s { color: var(--jade); }
+.boot-line.bad .bl-s { color: var(--seal); }
+/* 正在读的那一行：后面一个闪烁的光标 */
+.boot-line.run .bl-s::after { content: "▍"; margin-left: 3px; color: var(--seal); animation: bootCaret 1s steps(1) infinite; }
+.boot-line.fin { color: var(--jade); }
+.boot-line.fin .bl-p, .boot-line.fin .bl-v { color: inherit; opacity: 1; }
+@keyframes bootLine { from { opacity: 0; transform: translateY(var(--lh)); } }
+@keyframes bootCaret { 50% { opacity: 0; } }
 .boot-out { opacity: 0; visibility: hidden; pointer-events: none; }
 .boot-out .boot-in { transform: scale(1.03); transition: transform .42s ease; }
 @keyframes bootRise { from { opacity: 0; transform: translateY(8px) scale(.96); } }
 @keyframes bootSheen { from { transform: translateX(-100%); } to { transform: translateX(260%); } }
 @media (prefers-reduced-motion: reduce) {
   .boot { transition-duration: .12s; transition-delay: 0s, .12s; }
-  .boot-icon, .boot-name, .boot-fill::after { animation: none; }
+  .boot-icon, .boot-name, .boot-fill::after, .boot-line, .boot-line.run .bl-s::after, .boot-nodes li.cur b::after { animation: none; }
+  .boot-nodes b, .boot-nodes span { transition: none; }
   .boot-fill, .boot-out .boot-in { transition: none; }
 }
 
