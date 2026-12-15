@@ -46,7 +46,7 @@
         <p>这张卡在香港发行，Plaid 连不上：账户信息和新交易在你打开汇丰网银时由 Tampermonkey 脚本推送，更早的交易来自月结单（PDF）导入。这样会有以下影响：</p>
         <ul>
           <li><b>不会自动同步。</b>「同步」「立刻从银行刷新」对它没有作用；只有打开汇丰网银时才会更新。</li>
-          <li><b>当前欠款、可用额度、还款日、最低还款</b>取自汇丰网银（戶口結餘 / 可用信用額），${a.balance_as_of ? `最近一次是 ${esc(new Date(a.balance_as_of).toLocaleString("zh-CN"))}` : "还没抓到过，暂时按期初结余加已导入交易累计"}。戶口結餘不含待处理交易，负数表示有溢缴。</li>
+          <li><b>当前欠款、可用额度、还款日、最低还款</b>取自汇丰网银（戶口結餘 / 可用信用額），${a.balance_as_of ? `最近一次是 ${esc(new Date(a.balance_as_of).toLocaleString(RT_UTIL.LOC()))}` : "还没抓到过，暂时按期初结余加已导入交易累计"}。戶口結餘不含待处理交易，负数表示有溢缴。</li>
           <li><b>金额以${curName}显示。</b>${a.orig_currency === "HKD" ? "美元小字和各种汇总按交易日的香港金管局 USD/HKD 收盘价折算（金管局按月公布，还没公布的近期日期先用欧洲央行当天参考价），余额快照按快照日折算，和汇丰实际入账汇率无关。" : a.fx ? "消费按交易日参考汇率折算，未偿欠款按加权成本折算，余额快照按快照日折算。" : `美元小字和各种汇总按固定汇率 ${a.orig_currency ? fxNote(a.orig_currency) : ""} 换算，和汇丰实际入账汇率无关。`}</li>
           ${/^hsbc_pulse/.test(a.id) ? `<li><b>Pulse 是双币卡：</b>港币、人民币两个子账户分开出账、分开还款，所以这里是两个账户。</li>` : ""}
           <li><b>结单没有 MCC，</b>类别按商户名归入汇丰的日常交易分类；本站不估算汇丰积分（RewardCash / 里数）。</li>
@@ -57,7 +57,7 @@
         <p>这张卡在香港发行，Plaid 连不上：历史交易来自 Amex 月结单（CSV），新交易在你打开 Amex 网银时由 Tampermonkey 脚本推送。这样会有以下影响：</p>
         <ul>
           <li><b>不会自动同步。</b>「同步」「立刻从银行刷新」对它没有作用；只有打开 Amex 网银的交易页面时才会更新。</li>
-          <li><b>当前欠款、可用额度、还款日、最低还款</b>取自 Amex 网银首页（總結欠 / 可用信用額），打开网银时更新${a.balance_as_of ? `，最近一次是 ${esc(new Date(a.balance_as_of).toLocaleString("zh-CN"))}` : "；还没抓到过时，欠款按已导入交易累计"}。</li>
+          <li><b>当前欠款、可用额度、还款日、最低还款</b>取自 Amex 网银首页（總結欠 / 可用信用額），打开网银时更新${a.balance_as_of ? `，最近一次是 ${esc(new Date(a.balance_as_of).toLocaleString(RT_UTIL.LOC()))}` : "；还没抓到过时，欠款按已导入交易累计"}。</li>
           <li><b>金额以港币显示。</b>美元小字和各种汇总按交易日的香港金管局 USD/HKD 收盘价换算（金管局按月公布，还没公布的近期日期先用欧洲央行当天参考价），和 Amex 实际入账汇率无关。</li>
           <li><b>没有 MCC 和 Plaid 商户分类，</b>分类统计里大多归入「其他」；本站不估算这张卡的积分，季度加赏看 Amex HK Tracker。</li>
           <li><b>账单信息</b>由结单算出或来自问卷，问卷填 N/A 的项目显示「没有」。</li>
@@ -105,7 +105,7 @@
             ${L.aprs.map((x) => `<tr><td>${esc(APR[x.type] || x.type)}</td><td>${x.na ? "没有" : x.pct != null ? `${(+x.pct).toFixed(2)}%` : "—"}</td><td>${x.balance != null ? fmt(x.balance) : "—"}</td><td>${x.interest != null ? fmt(x.interest) : "—"}</td></tr>`).join("")}
           </tbody></table>` : L.na?.includes("aprs") ? `<p class="hint">APR：没有</p>` : ""}
           ${L.computed ? `<p class="hint">按交易记录推算：每月最后一天出账，次月倒数第 5 天还款；最低还款 $25（欠款不足时为全额），APR 按卡片条款。</p>` : ""}
-          ${L.as_of ? `<p class="hint">账单数据来自 Amex 网银 · ${esc(new Date(L.as_of).toLocaleString("zh-CN"))}</p>` : ""}
+          ${L.as_of ? `<p class="hint">账单数据来自 Amex 网银 · ${esc(new Date(L.as_of).toLocaleString(RT_UTIL.LOC()))}</p>` : ""}
         </section>`;
       } else {
         const st = it?.liab_status;
@@ -172,7 +172,7 @@
         <div class="d-row"><dt>类型</dt><dd>${esc(a.type)} / ${esc(a.subtype || "—")}</dd></div>
         <div class="d-row"><dt>币种</dt><dd>${a.orig_currency ? `${esc(a.orig_currency)} <small>${esc(fxDescription(a))}</small>` : esc(a.currency || "USD")}</dd></div>
         <div class="d-row"><dt>数据来源</dt><dd>${isApple(a) ? "CSV 上传（不经 Plaid）" : isManual(a) ? "月结单导入（不经 Plaid）" : "Plaid"}</dd></div>
-        <div class="d-row"><dt>${isManual(a) ? "上次导入" : "上次同步"}</dt><dd>${it?.last_synced ? new Date(it.last_synced).toLocaleString("zh-CN") : "—"}</dd></div>
+        <div class="d-row"><dt>${isManual(a) ? "上次导入" : "上次同步"}</dt><dd>${it?.last_synced ? new Date(it.last_synced).toLocaleString(RT_UTIL.LOC()) : "—"}</dd></div>
         <div class="d-row mono"><dt>account_id</dt><dd><code>${esc(a.id)}</code></dd></div>
       </dl></details>`;
 

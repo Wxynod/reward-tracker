@@ -301,7 +301,7 @@
           <span class="ap-ico">${ICO_DOC}</span>
           <div class="ap-title"><h4>交易记录 · CSV 导入</h4>${upto}</div>
         </div>
-        ${st.count ? `<p class="ap-meta">共 ${st.count} 笔 · 最早 ${ymd(st.first)}${st.synced ? ` · 上次导入 ${esc(new Date(st.synced).toLocaleString("zh-CN", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit", hour12: false }))}` : ""}</p>` : ""}
+        ${st.count ? `<p class="ap-meta">共 ${st.count} 笔 · 最早 ${ymd(st.first)}${st.synced ? ` · 上次导入 ${esc(new Date(st.synced).toLocaleString(RT_UTIL.LOC(), { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit", hour12: false }))}` : ""}</p>` : ""}
         ${pending ? previewHTML() : `<label class="ap-drop" data-apple-drop tabindex="0">
           <input type="file" accept=".csv,text/csv" data-apple-file hidden>
           ${ICO_UP}

@@ -754,7 +754,7 @@ function renderAccounts() {
           ${a.type === "credit" && a.limit ? limitBar(a) : ""}
         </div>`;
       }).join("")}
-      <div class="hint" style="margin-top:8px">${it.source === "manual" ? "上次导入" : "上次同步"}：${it.last_synced ? new Date(it.last_synced).toLocaleString("zh-CN") : "尚未同步"}</div>
+      <div class="hint" style="margin-top:8px">${it.source === "manual" ? "上次导入" : "上次同步"}：${it.last_synced ? new Date(it.last_synced).toLocaleString(RT_UTIL.LOC()) : "尚未同步"}</div>
     </div>`).join("");
 }
 
@@ -872,7 +872,7 @@ function renderHkTracker() {
   const isCur = q.quarter === curQ;
   const pts = (n) => Math.round(n).toLocaleString("en-US");
   const hk = (n) => `HK$${Math.round(n).toLocaleString("en-US")}`;
-  const when = new Date(q.pushed_at).toLocaleString("zh-CN", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit", hour12: false });
+  const when = new Date(q.pushed_at).toLocaleString(RT_UTIL.LOC(), { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit", hour12: false });
   const NAMES = { platinum: "Platinum", explorer: "Explorer" };
   const cards = ["platinum", "explorer"].filter((k) => q.cards[k]).map((k) => {
     const c = q.cards[k], cats = Object.values(c.categories);

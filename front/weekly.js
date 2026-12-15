@@ -486,7 +486,7 @@
     el.hidden = true;
     el.setAttribute("data-i18n-skip", "");
     el.innerHTML = `<div class="d-backdrop" data-wk-close></div>
-      <div class="d-panel wk-panel" role="dialog" aria-modal="true" aria-label="Weekly report" tabindex="-1">
+      <div class="d-panel wk-panel" role="dialog" aria-modal="true" aria-label="${RT_UTIL.L("周报", "Weekly report")}" tabindex="-1">
         <div class="d-grab" aria-hidden="true"><span></span></div>
         <div class="wk-scroll"></div>
       </div>`;

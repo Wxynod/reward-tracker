@@ -39,7 +39,7 @@
 
   const WEEK = ["日", "一", "二", "三", "四", "五", "六"];
   const dateZh = (d) => { const x = new Date(d + "T00:00:00"); return `${x.getFullYear()} 年 ${x.getMonth() + 1} 月 ${x.getDate()} 日 · 周${WEEK[x.getDay()]}`; };
-  const timeZh = (iso) => { try { return new Date(iso).toLocaleString("zh-CN", { hour12: false }); } catch { return iso; } };
+  const timeZh = (iso) => { try { return new Date(iso).toLocaleString(RT_UTIL.LOC(), { hour12: false }); } catch { return iso; } };
 
   let current = null, lastFocus = null;
 

@@ -14,6 +14,7 @@
 
   // 自己按语言出文案的模块用（其余模块写中文，由 i18n.js 翻译）
   const EN = () => window.RT_I18N?.lang === "en";
+  const LOC = () => (EN() ? "en-US" : "zh-CN");
   const L = (zh, en) => (EN() ? en : zh);
   const T = (s) => (window.RT_I18N?.t ? RT_I18N.t(s) : s);
 
@@ -41,5 +42,5 @@
     });
   }
 
-  window.RT_UTIL = { pad, iso, parse, addDays, dow, todayLocal, WEEK, NO_SPEND, EN, L, T, swipeToClose };
+  window.RT_UTIL = { pad, iso, parse, addDays, dow, todayLocal, WEEK, NO_SPEND, EN, LOC, L, T, swipeToClose };
 })();

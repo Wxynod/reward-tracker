@@ -13,6 +13,7 @@
   const UNIT = { 天: "day", 日: "day", 周: "week", 月: "month", 季: "quarter", 年: "year" };
   const plural = (n, w) => `${n} ${w}${Number(String(n).replace(/,/g, "")) === 1 ? "" : "s"}`;
   const m = (x) => MON[Number(x) - 1] || x;
+  const ORD = (d) => { d = Number(d); const t = d % 100 > 10 && d % 100 < 14 ? "th" : ["th", "st", "nd", "rd"][d % 10] || "th"; return d + t; };
 
   // ---------------------------------------------------------------- 整句
   const DICT = {
@@ -278,6 +279,24 @@
     "类别按商户名归入汇丰的日常交易分类；本站不估算汇丰积分（RewardCash / 里数）。": " so categories follow HSBC’s everyday spending categories by merchant name; HSBC rewards (RewardCash / miles) are not estimated here.",
     "（还款日、最低还款、APR）取自最近一期结单。": " (due date, minimum payment, APR) come from the latest statement.",
     "汇丰卡 · 本站不估算": "HSBC card · not estimated here", "汇丰类别": "HSBC category", "最低": "min", "约": "approx.", "香港卡 · 见 Amex HK Tracker": "HK card · see Amex HK Tracker", "不估算积分": "Points not estimated", "香港结单不提供 MCC": "Hong Kong statements don’t include MCC", "经典": "classic",
+    // 2026-12 补漏
+    "我上传的照片": "My uploaded photo", "换一张照片": "Replace photo", "删除照片": "Delete photo",
+    "这家银行不通过 Plaid 提供账单信息。": "This bank doesn’t provide statement data through Plaid.",
+    "还没有账单信息。部署新版后端后点「同步」即可获取；如果提示需要授权，这里会出现授权按钮。":
+      "No statement data yet. Tap “Sync” after the new backend is deployed to fetch it; if authorization is needed, an authorize button will appear here.",
+    "末": "End", "本站不估算这张卡的积分": "Points for this card aren’t estimated here",
+    "这笔交易的账户不在当前账户列表里，点 ⚙ → 重新拉取全部交易": "This transaction’s account isn’t in the current account list. Tap ⚙ → Re-pull all transactions",
+    "其余等待入账": "the rest is still pending",
+    "上次同步：尚未同步": "Last synced: not yet", "上次导入：尚未同步": "Last imported: not yet", "尚未同步": "Not synced yet",
+    "，暂按 1x 计算。银行给的账户名太笼统时需要手动选一下：": " — using 1x for now. When the bank’s account name is too generic, pick the card type manually:",
+    "未关联卡片": "No linked card", "已断开的卡": "Disconnected card", "没有可以刷新的银行连接": "No bank connections to refresh",
+    "偏高": "high", "预计年费": "Est. annual fee", "已扣年费": "Annual fee charged", "上次扣费": "Last charged",
+    "快到年费日了：可以评估权益是否值、问问保留优惠或降级": "Annual fee coming up: weigh whether the benefits are worth it, ask about a retention offer, or downgrade",
+    "按上次扣费日推算，以账单为准": "Estimated from the last charge date; your statement is the final word",
+    "没有记录": "No records", "宋体": "Serif", "黑体": "Sans", "系统": "System",
+    "未设置（按月底）": "not set (month-end)", "时间范围跟随上方筛选": "period follows the filter above",
+    "一次最多 5000 笔交易": "At most 5,000 transactions per import", "不是对象": "not an object", "缺少 id": "missing id",
+    "detail 太大": "detail too large", "Pulse 人民币账户需要 CNY 金额": "the Pulse RMB account needs CNY amounts",
   };
 
   // ---------------------------------------------------------------- 词组（拆段后仍有中文时按最长优先替换）
@@ -389,7 +408,20 @@
     R("Apple Card：新增 (\\d+) 笔，已存在跳过 (\\d+) 笔", (_, a, b) => `Apple Card: ${a} added, ${b} already recorded`),
     R("Apple Card：没有新交易（(\\d+) 笔都已存在）", (_, n) => `Apple Card: nothing new (all ${n} already recorded)`),
     R("不是 Apple Card 的交易 CSV：缺少「(.+)」列", (_, c) => `Not an Apple Card transaction CSV: missing column(s) ${c.replace(/、/g, ", ")}`),
-    R("(\\d+) 笔被拒：(.*)", (_, n, r) => `${n} rejected: ${r}`),
+    R("(\\d+) 张卡没认出卡型", (_, n) => `${plural(n, "card")} not identified`),
+    R("之后已结算 \\+(.+)", (_, a) => `+${a} settled since`),
+    R("门店 #(.+)", (_, x) => `Store #${x}`),
+    R("(\\d+)/(\\d+) 那周", (_, mo, d) => `Week of ${m(mo)} ${d}`),
+    R("占消费 (.+)", (_, a) => `${a} of spend`),
+    R("每月 (\\d+) 号", (_, d) => `the ${ORD(d)} of each month`),
+    R("非官方 (.+)", (_, x) => `Unofficial ${x}`),
+    R("金额以(.+)显示。", (_, c) => `Amounts are shown in ${({ 美元: "USD", 港币: "HKD", 人民币: "RMB" })[c] || c}.`),
+    R("暂时无法获取 (\\d+) 年人民币参考汇率，请稍后重试导入", (_, y) => `Couldn’t get ${y} RMB reference rates right now; please retry the import later`),
+    R("缺少 (.+) 的可用人民币参考汇率，请稍后重试导入", (_, d) => `No RMB reference rate available for ${d}; please retry the import later`),
+    R("账单信息里的账户 (.+) 不存在", (_, x) => `Account ${x} in the statement data doesn’t exist`),
+    R("账户 (.+) 不存在", (_, x) => `account ${x} doesn’t exist`),
+    R("(日期|金额|币种)不合法：(.*)", (_, k, x) => `invalid ${({ 日期: "date", 金额: "amount", 币种: "currency" })[k]}: ${x}`),
+    R("(\\d+) 笔被拒：(.*)", (_, n, r) => `${n} rejected: ${tr(r)}`),
     R("更新于 (.+)", (_, d) => `updated ${d}`),
     R("尚余 (HK\\$[\\d,]+)", (_, a) => `${a} left`),
     R("([\\d,]+) 分", (_, n) => `${n} pts`),
@@ -485,6 +517,7 @@
     R("每个星期几的日均消费", () => "Average daily spend by weekday"),
     R("近 (\\d+) 周，颜色越深当天花得越多", (_, n) => `Last ${n} weeks; darker = more spent that day`),
     R("平均倍数 = 估算积分 ÷ 消费", () => "avg multiplier = est. points ÷ spend"),
+    R("账单日 每月 (\\d+) 号", (_, d) => `closes on the ${ORD(d)}`),
     R("账单日 (.+)", (_, x) => `closing day ${tr(x)}`),
     R("每月 " + AMT + " 餐饮报销", (_, a) => `${a} monthly dining credit`),
     R("(.+) 报销额度 · (\\d{4})", (_, n, y) => `${n} credits · ${y}`),
