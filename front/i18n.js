@@ -119,8 +119,8 @@
     "已完成": "Done", "已过期": "Expired", "删除": "Delete", "自动": "Auto",
     // 卡片报销额度（Sapphire Reserve）
     "按这张卡的报销入账自动统计": "Tracked from this card’s statement credits",
-    "全年额度 1/1 重置，半年额度 1/1、7/1 重置": "annual credits reset Jan 1, semi-annual credits reset Jan 1 and Jul 1",
-    "全年额度 1/1 重置": "annual credits reset Jan 1", "半年额度 1/1、7/1 重置": "semi-annual credits reset Jan 1 and Jul 1",
+    "全年额度 1/1 重置，半年额度 1/1、7/1 重置": "annual credits reset Jan\u00a01, semi-annual credits reset Jan\u00a01 and Jul\u00a01",
+    "全年额度 1/1 重置": "annual credits reset Jan\u00a01", "半年额度 1/1、7/1 重置": "semi-annual credits reset Jan\u00a01 and Jul\u00a01",
     "Local Dining 餐饮报销": "Local Dining credit",
     "在白金卡指定的香港本地餐厅消费，每半年返 HK$500": "Dine at participating Hong Kong restaurants with the Platinum Card; HK$500 back each half-year",
     "The Edit 酒店报销": "The Edit hotel credit", "指定酒店报销": "Select hotels credit",

@@ -143,9 +143,18 @@ main { max-width: 920px; margin: 0 auto; padding: 16px 20px 80px; }
   border-radius: var(--radius); padding: 16px 18px; margin-bottom: 12px;
 }
 .card summary { cursor: pointer; font-weight: 600; }
-.benefit-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
-.benefit-head h3 { margin: 0; font-size: 17px; }
+/* 卡片头：左边卡面跨标题、说明两行；手机上卡面只跟标题一行，说明铺满整宽（见下面 640px） */
+.benefit-head {
+  display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-areas: "face title" "face meta";
+  column-gap: 16px; align-items: center; margin-bottom: 14px;
+}
+.bf-face { grid-area: face; display: flex; }
+.bf-face .cc { --w: 88px; }
+.bf-title { grid-area: title; align-self: end; display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+.benefit-head h3 { margin: 0; font-size: 17px; min-width: 0; }
+.bf-title > :is(.tag, .btn) { flex: none; }
 .benefit .meta { color: var(--muted); font-size: 12px; margin: 2px 0 10px; }
+.benefit-head .meta { grid-area: meta; align-self: start; margin: 4px 0 0; line-height: 1.5; }
 .bar { height: 8px; background: var(--line); border-radius: 4px; overflow: hidden; }
 .bar > i { display: block; height: 100%; background: var(--seal); border-radius: 4px; transition: width .7s cubic-bezier(.22, 1, .36, 1), background-color .3s; }
 .benefit.done .bar > i { background: var(--jade); }
@@ -548,7 +557,14 @@ body.editing main { padding-bottom: 120px; }
 .benefit.auto.bonvoy:not(.done) .bar > i { background: var(--bonvoy); }
 .benefit.auto.bonvoy .rotation-items li::marker { color: var(--bonvoy); }
 .credit-row { padding: 10px 0; border-top: 1px dashed var(--line); }
-.benefit .meta + .credit-row { border-top: 0; padding-top: 2px; }
+.credit-rows > .credit-row:first-child { border-top: 0; padding-top: 0; }
+.credit-rows > .credit-row:last-child { padding-bottom: 0; }
+/* 宽屏：多项额度排两列（Sapphire Reserve 四项 → 2×2），一项时照旧占满整行 */
+@media (min-width: 900px) {
+  .credit-rows { display: grid; grid-template-columns: repeat(auto-fit, minmax(400px, 1fr)); column-gap: 36px; }
+  .credit-rows:not(.n1) > .credit-row:nth-child(2) { border-top: 0; padding-top: 0; }
+  .credit-rows:not(.n1) > .credit-row:nth-last-child(2):nth-child(odd) { padding-bottom: 0; }
+}
 .credit-name { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; margin-bottom: 6px; font-size: 14px; }
 .credit-name span { color: var(--muted); font-size: 12px; white-space: nowrap; }
 .credit-note { color: var(--muted); font-size: 12px; margin-top: 4px; }
@@ -1334,6 +1350,10 @@ html, body { overflow-x: clip; }
 
   /* 权益任务 */
   .benefit .nums { flex-wrap: wrap; gap: 2px 10px; }
+  .benefit-head { grid-template-areas: "face title" "meta meta"; column-gap: 12px; }
+  .bf-face .cc { --w: 68px; }
+  .bf-title { align-self: center; }
+  .benefit-head .meta { margin-top: 10px; }
 }
 
 /* ================================================ billing calendar */

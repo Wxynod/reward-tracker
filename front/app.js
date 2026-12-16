@@ -563,6 +563,11 @@ function txnRow(t) {
 
 // ---------------------------------------------------------------- benefits
 
+// 权益任务卡片头左边的卡面：一眼认出是哪张卡；「任意卡片」显示一叠卡
+const benefitFace = (a) => `<span class="bf-face" aria-hidden="true">${RT_CARDS.face(a || null, "sm")}</span>`;
+// 日期 2026-12-31 不在「-」后面断行（窄屏时会断成「2026-12-」「31」）：连字符后加不可见的 U+2060 word joiner
+const keepDates = (html) => html.replace(/(\d{4})-(\d{2})-(\d{2})/g, "$1-\u2060$2-\u2060$3");
+
 function benefitProgress(b) {
   const kws = (b.keywords || "").split(",").map((s) => s.trim().toLowerCase()).filter(Boolean);
   const hits = state.txns.filter((t) =>
@@ -598,10 +603,10 @@ function rotationCards(today) {
       const actTxt = act && today < act ? `${mdOf(act)} 起可激活，${mdOf(r.rotation.activateBy)} 截止` : `可以激活了，${mdOf(r.rotation.activateBy)} 截止`;
       return `<div class="card benefit auto upcoming">
       <div class="benefit-head">
-        <h3>${esc(product.name)} · ${esc(r.rotation.title)}</h3>
-        <span class="tag auto-tag next-tag">下季预告</span>
+        ${benefitFace(a)}
+        <div class="bf-title"><h3>${esc(product.name)} · ${esc(r.rotation.title)}</h3><span class="tag auto-tag next-tag">下季预告</span></div>
+        <div class="meta">${esc(cardNameMask(a))} · ${esc(r.from)} 至 ${esc(r.to)} · 合计 ${fmt(r.cap)}</div>
       </div>
-      <div class="meta">${esc(cardNameMask(a))} · ${esc(r.from)} 至 ${esc(r.to)} · 合计 ${fmt(r.cap)}</div>
       <div class="nums"><span>${mdOf(r.from)} 起生效</span><span class="left">${actTxt}</span></div>
       <ul class="rotation-items">${r.rotation.items.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>
     </div>`;
@@ -612,10 +617,10 @@ function rotationCards(today) {
     const actLeft = Math.ceil((new Date(r.rotation.activateBy) - new Date(today)) / 864e5);
     return `<div class="card benefit auto ${done ? "done" : ""}">
       <div class="benefit-head">
-        <h3>${esc(product.name)} · ${esc(r.rotation.title)}</h3>
-        <span class="tag auto-tag">自动</span>
+        ${benefitFace(a)}
+        <div class="bf-title"><h3>${esc(product.name)} · ${esc(r.rotation.title)}</h3><span class="tag auto-tag">自动</span></div>
+        <div class="meta">${esc(cardNameMask(a))} · ${esc(r.from)} 至 ${esc(r.to)}${actLeft >= 0 ? ` · 记得在 ${esc(r.rotation.activateBy)} 前激活` : ""}</div>
       </div>
-      <div class="meta">${esc(cardNameMask(a))} · ${esc(r.from)} 至 ${esc(r.to)}${actLeft >= 0 ? ` · 记得在 ${esc(r.rotation.activateBy)} 前激活` : ""}</div>
       <div class="bar"><i style="width:${pct.toFixed(1)}%"></i></div>
       <div class="nums"><span>${fmt(used)} / ${fmt(r.cap)}</span><span class="left">${done ? "额度已用满" : `还差 ${fmt(r.cap - used)} · 剩 ${daysLeft} 天`}</span></div>
       <ul class="rotation-items">${r.rotation.items.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>
@@ -643,10 +648,10 @@ function brilliantCreditCards(today) {
       : `还差 ${fmt(DINING_CREDIT - spent)} · 本月剩 ${daysLeft} 天`;
     return `<div class="card benefit auto bonvoy ${credited >= DINING_CREDIT - 0.01 ? "done" : ""}">
       <div class="benefit-head">
-        <h3>Brilliant 每月 $25 餐饮报销 · ${m} 月</h3>
-        <span class="tag auto-tag">自动</span>
+        ${benefitFace(a)}
+        <div class="bf-title"><h3>Brilliant 每月 $25 餐饮报销 · ${m} 月</h3><span class="tag auto-tag">自动</span></div>
+        <div class="meta">${esc(cardNameMask(a))} · 每个自然月用这张卡在餐厅消费，报销最多 $25 · ${ym}-01 至 ${monthEnd}</div>
       </div>
-      <div class="meta">${esc(cardNameMask(a))} · 每个自然月用这张卡在餐厅消费，报销最多 $25 · ${ym}-01 至 ${monthEnd}</div>
       <div class="bar"><i style="width:${pct.toFixed(1)}%"></i></div>
       <div class="nums"><span>${fmt(used)} / ${fmt(DINING_CREDIT)}</span><span class="left">${esc(status)}</span></div>
       ${dining.length ? `<ul class="rotation-items">${dining.slice(0, 5).map((t) => `<li>${+t.date.slice(5, 7)}/${+t.date.slice(8)} ${esc(t.merchant || t.name)} · ${fmt(t.amount)}</li>`).join("")}</ul>`
@@ -710,11 +715,11 @@ function cardCreditCards(t0) {
     const reset = [periods.has("year") && "全年额度 1/1 重置", periods.has("half") && "半年额度 1/1、7/1 重置"].filter(Boolean).join("，");
     return `<div class="card benefit auto credits ${allDone ? "done" : ""}">
       <div class="benefit-head">
-        <h3>${esc(product.name)} 报销额度 · ${t0.slice(0, 4)}</h3>
-        <span class="tag auto-tag">自动</span>
+        ${benefitFace(a)}
+        <div class="bf-title"><h3>${esc(product.name)} 报销额度 · ${t0.slice(0, 4)}</h3><span class="tag auto-tag">自动</span></div>
+        <div class="meta">${esc(cardNameMask(a))} · 按这张卡的报销入账自动统计 · ${reset}</div>
       </div>
-      <div class="meta">${esc(cardNameMask(a))} · 按这张卡的报销入账自动统计 · ${reset}</div>
-      ${rows.map(({ d, w, hits, total, used, done }) => {
+      <div class="credit-rows n${rows.length}">${rows.map(({ d, w, hits, total, used, done }) => {
         const daysLeft = Math.ceil((new Date(w.end) - new Date(t0)) / 864e5);
         const parts = [];
         if (d.times > 1) parts.push(`${Math.min(hits.length, d.times)} / ${d.times} 次`);
@@ -729,7 +734,7 @@ function cardCreditCards(t0) {
         <div class="nums"><span>${fmt(used, cur)} / ${fmt(total, cur)}</span><span class="left">${esc(parts.join(" · "))}</span></div>
         ${d.note ? `<div class="credit-note">${esc(d.note)}</div>` : ""}
       </div>`;
-      }).join("")}
+      }).join("")}</div>
     </div>`;
   }).join("");
 }
@@ -739,10 +744,10 @@ function renderBenefits() {
   const auto = cardCreditCards(t0) + brilliantCreditCards(t0) + rotationCards(t0);
   const list = [...state.benefits].sort((a, b) => a.end.localeCompare(b.end));
   if (!list.length) {
-    $("#benefit-list").innerHTML = auto + `<div class="empty">还没有自定义权益任务。例如开卡奖励的消费门槛、每月 Uber / 餐饮 credit。</div>`;
+    $("#benefit-list").innerHTML = keepDates(auto) + `<div class="empty">还没有自定义权益任务。例如开卡奖励的消费门槛、每月 Uber / 餐饮 credit。</div>`;
     return;
   }
-  $("#benefit-list").innerHTML = auto + list.map((b) => {
+  $("#benefit-list").innerHTML = keepDates(auto + list.map((b) => {
     const { value } = benefitProgress(b);
     const target = Number(b.target) || 0;
     const pct = target ? Math.min(100, (value / target) * 100) : 0;
@@ -753,14 +758,14 @@ function renderBenefits() {
     const status = done ? "已完成" : daysLeft < 0 ? "已过期" : `还差 ${show(Math.max(0, target - value))} · 剩 ${daysLeft} 天`;
     return `<div class="card benefit ${done ? "done" : ""}">
       <div class="benefit-head">
-        <h3>${esc(b.name)}</h3>
-        <button class="btn small ghost" data-del="${esc(b.id)}">删除</button>
+        ${benefitFace(a)}
+        <div class="bf-title"><h3>${esc(b.name)}</h3><button class="btn small ghost" data-del="${esc(b.id)}">删除</button></div>
+        <div class="meta">${esc(a ? acctLabel(a) : "任意卡片")} · ${esc(b.start)} 至 ${esc(b.end)}${b.keywords ? " · 关键词：" + esc(b.keywords) : ""}${b.note ? " · " + esc(b.note) : ""}</div>
       </div>
-      <div class="meta">${esc(a ? acctLabel(a) : "任意卡片")} · ${esc(b.start)} 至 ${esc(b.end)}${b.keywords ? " · 关键词：" + esc(b.keywords) : ""}${b.note ? " · " + esc(b.note) : ""}</div>
       <div class="bar"><i style="width:${pct.toFixed(1)}%"></i></div>
       <div class="nums"><span>${show(value)} / ${show(target)}</span><span class="left">${status}</span></div>
     </div>`;
-  }).join("");
+  }).join(""));
 }
 
 async function saveBenefits(next) {
