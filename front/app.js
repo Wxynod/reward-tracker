@@ -154,22 +154,36 @@ function paymentsSince(a, since, L) {
   }
   return { amount, last, list };   // 不取整：港卡要换回港币显示
 }
+// 上期账单出账之后入账的其他贷记：权益返现（如 CSR 的 $150 餐饮 / StubHub 返现）、退款。
+// 它们不算「还款」，但银行算「本期尚欠」时会扣掉（Chase 自动还款只扣了扣掉返现之后的余额），所以也要从应还里减掉。
+// 只算已入账的：处理中的退款银行还没扣
+function creditsSince(a, since) {
+  const value = (t) => (a.fx ? t.orig_amount : t.amount);
+  const list = state.txns.filter((t) => t.account_id === a.id && t.date > since && t.amount < 0 && !t.pending && !isCardPayment(t));
+  return { amount: list.reduce((s, t) => s - value(t), 0), list };
+}
 function dueInfo(a) {
   const bill = a?.liability;
   const L = a?.fx && bill ? { ...bill, ...bill.orig } : bill;
   if (!L?.next_payment_due_date) return null;   // 没有还款日（或问卷填了 N/A）
   const days = Math.ceil((new Date(L.next_payment_due_date + "T00:00:00") - new Date(new Date().toDateString())) / 864e5);
   const stmt = L.last_statement_balance ?? 0;
-  let pay = L.last_statement_issue_date ? paymentsSince(a, L.last_statement_issue_date, L) : { amount: 0, last: null, list: [] };
-  // 网银给了「月结单尚欠」（香港 Amex）：以它为准，还款交易还没推上来也能判断
-  if (L.remaining_statement_balance != null) pay = { ...pay, amount: Math.max(pay.amount, stmt - L.remaining_statement_balance) };
-  const need = Math.min(L.minimum_payment_amount ?? stmt, stmt);
+  const since = L.last_statement_issue_date;
+  let pay = since ? paymentsSince(a, since, L) : { amount: 0, last: null, list: [] };
+  let credits = since ? creditsSince(a, since) : { amount: 0, list: [] };
+  // 网银给了「月结单尚欠」（香港 Amex）：以它为准（已经扣过返现），还款交易还没推上来也能判断
+  if (L.remaining_statement_balance != null) {
+    pay = { ...pay, amount: Math.max(pay.amount, stmt - L.remaining_statement_balance) };
+    credits = { amount: 0, list: [] };
+  }
+  const owed = Math.max(0, stmt - credits.amount);                 // 扣掉返现 / 退款之后真正要还的
+  const need = Math.min(L.minimum_payment_amount ?? stmt, owed);   // 返现把欠款抵到最低还款以下时，还清剩下的就够
   const nothing = stmt <= 0;
-  const fullPaid = !nothing && pay.amount >= stmt - 0.005;
-  const paid = !nothing && pay.amount > 0 && pay.amount >= need - 0.005;
-  const remaining = stmt - pay.amount > 0.004 ? stmt - pay.amount : 0;
+  const remaining = owed - pay.amount > 0.004 ? owed - pay.amount : 0;
+  const fullPaid = !nothing && remaining === 0;
+  const paid = !nothing && (need <= 0.004 || (pay.amount > 0 && pay.amount >= need - 0.005));
   const level = L.is_overdue && !paid ? "overdue" : paid || nothing ? "paid" : days <= 3 ? "urgent" : days <= 7 ? "soon" : "ok";
-  return { ...L, days, paid, fullPaid, nothing, remaining, pay, level, nativeAmounts: !!a.fx, orig_currency: a.orig_currency || null };
+  return { ...L, days, paid, fullPaid, nothing, remaining, owed, pay, credits, level, nativeAmounts: !!a.fx, orig_currency: a.orig_currency || null };
 }
 // 还款状态短文案（账户详情、日历共用）
 function dueLabel(d, left = d.days) {
@@ -1345,7 +1359,8 @@ function dueChip(a) {
   const md = `${+d.next_payment_due_date.slice(5, 7)}/${+d.next_payment_due_date.slice(8)}`;
   const pd = d.pay.last ? `${+d.pay.last.date.slice(5, 7)}/${+d.pay.last.date.slice(8)}` : "";
   const txt = d.level === "overdue" ? "已逾期" : d.nothing ? `本期无需还款` :
-    d.fullPaid ? `已还清 ${moneyText(d.pay.amount, d)}${pd ? ` · ${pd}` : ""}${d.pay.last?.pending ? " · 处理中" : ""}` :
+    d.fullPaid && !(d.pay.amount > 0) ? `已由返现抵清` :
+    d.fullPaid ? `已还清 ${moneyText(d.pay.amount, d)}${d.credits.amount > 0.004 ? ` + 抵扣 ${moneyText(d.credits.amount, d)}` : ""}${pd ? ` · ${pd}` : ""}${d.pay.last?.pending ? " · 处理中" : ""}` :
     d.paid ? `已还最低 · 余 ${moneyText(d.remaining, d)} · ${md} 前` :
     d.days < 0 ? `还款日 ${md} 已过` : `${md} 还款 · 剩 ${d.days} 天${d.minimum_payment_amount != null ? ` · 最低 ${moneyText(d.minimum_payment_amount, d)}` : ""}`;
   return `<span class="due-chip ${d.level}">${esc(txt)}</span>`;

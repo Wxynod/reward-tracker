@@ -85,7 +85,8 @@
         const hk = (k) => (a.orig_currency && typeof L[k] === "number" ? `<em class="orig">${esc(fmt(L[k]))}</em>` : "");   // 港卡：美元小字
         const dueTxt = L.na?.includes("next_payment_due_date") ? "没有" : !due ? "—" : dueLabel(due);
         const lp = due?.pay.last && !(L.last_payment_date && L.last_payment_date >= due.pay.last.date && billValues.last_payment_amount === due.pay.last.amount) ? due.pay.last : null;
-        const paidNow = due && !due.nothing && due.pay.amount > 0;
+        const paidNow = due && !due.nothing && (due.pay.amount > 0 || due.credits.amount > 0.004);
+        const offTxt = due?.credits.amount > 0.004 ? ` · 抵扣 ${m(due.credits.amount)}` : "";   // 返现 / 退款抵掉的部分
         bill = `<section class="ad-sec">
           <h4>账单与还款</h4>
           <div class="ad-bill ${due?.level || ""}">
@@ -98,7 +99,7 @@
               <div><small>上期账单</small><b>${naVal(billValues, "last_statement_balance", m)}</b>${hk("last_statement_balance")}<em>${L.last_statement_issue_date ? `${md(L.last_statement_issue_date)} 出账` : ""}</em></div>
               <div><small>最低还款</small><b>${naVal(billValues, "minimum_payment_amount", m)}</b>${hk("minimum_payment_amount")}<em>&nbsp;</em></div>
               <div><small>上次还款</small>${lp ? `<b>${m(lp.amount)}</b><em>${md(lp.date)}${lp.pending ? " · 处理中" : ""}</em>` : `<b>${naVal(billValues, "last_payment_amount", m)}</b>${hk("last_payment_amount")}<em>${L.last_payment_date ? md(L.last_payment_date) : ""}</em>`}</div>
-              ${paidNow ? `<div><small>本期已还</small><b class="good">${m(due.pay.amount)}</b><em>${due.fullPaid ? "已还清" : `余 ${m(due.remaining)}`}</em></div>` : `<div><small>逾期</small><b class="${L.is_overdue ? "bad" : "good"}">${L.is_overdue == null ? "—" : L.is_overdue ? "是" : "否"}</b><em>&nbsp;</em></div>`}
+              ${paidNow ? `<div><small>本期已还</small><b class="good">${m(due.pay.amount)}</b><em>${due.fullPaid ? "已还清" : `余 ${m(due.remaining)}`}${offTxt}</em></div>` : `<div><small>逾期</small><b class="${L.is_overdue ? "bad" : "good"}">${L.is_overdue == null ? "—" : L.is_overdue ? "是" : "否"}</b><em>&nbsp;</em></div>`}
             </div>
           </div>
           ${L.aprs?.length ? `<table class="ad-apr"><thead><tr><th>APR</th><th>年利率</th><th>计息余额</th><th>本期利息</th></tr></thead><tbody>
