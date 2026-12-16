@@ -114,6 +114,19 @@ function usdOf(t, hkdDays, hkdRates) {
   return FX_PER_USD[t.currency] ? t.amount / FX_PER_USD[t.currency] : null;
 }
 
+// Amex HK 白金卡 Local Dining Credit：入账名就是餐厅名，和网页 rewards.js 的 hkOfferCredit 同一个认法——
+// 结单导入的看「LocalDiningOffer」；网页同步的认「正好 HK$500 + 10 天内同一家店有 ≥ HK$500 的消费」
+const LOCAL_DINING_OFFER = /local\s*dining/i;
+const shopKey = (s) => String(s || "").toUpperCase().replace(/[^A-Z0-9]+/g, " ").trim();
+function hkDiningCredit(t, cardTxns) {
+  if (!cardTxns || !(t.amount < 0) || t.pending || t.category) return false;
+  if (t.detail?.offer) return LOCAL_DINING_OFFER.test(t.detail.offer);
+  if (Math.abs(t.amount + 500) > 0.005) return false;
+  const addr = t.detail?.location?.address, nm = shopKey(t.name);
+  return cardTxns.some((c) => c.amount >= 500 && !c.pending && Math.abs(Date.parse(c.date) - Date.parse(t.date)) <= 10 * 86400000
+    && ((addr && c.detail?.location?.address === addr) || (nm && shopKey(c.name).startsWith(nm))));
+}
+
 export function weeklySummary(data, ws, excl = []) {
   const ex = new Set(excl);
   const credit = new Set(data.items.flatMap((it) => it.accounts).filter((a) => a.type === "credit" && !ex.has(a.id)).map((a) => a.id));
@@ -123,6 +136,9 @@ export function weeklySummary(data, ws, excl = []) {
   const prevWs = addDays(ws, -7), we = addDays(ws, 6);
   const sum = { cur: 0, prev: 0, n: 0, top: null };
   const merch = new Map();
+  const hkPlat = new Map(data.items.flatMap((it) => it.accounts)
+    .filter((a) => a.id.startsWith("amexhk_") && /platinum/i.test(a.name || "")).map((a) => [a.id, []]));
+  for (const t of data.transactions) hkPlat.get(t.account_id)?.push(t);
   for (const t of data.transactions) {
     // 和网页周报口径一致：处理中的（预授权）不算；按刷卡日（授权日）归周，没有授权日才用入账日
     if (t.pending) continue;
@@ -130,6 +146,7 @@ export function weeklySummary(data, ws, excl = []) {
     if (!credit.has(t.account_id) || day < prevWs || day > we) continue;
     if (NO_SPEND.has(t.category)) continue;
     if (t.amount < 0 && BENEFIT_CREDIT.test(`${t.name || ""} ${t.merchant || ""}`)) continue;
+    if (hkDiningCredit(t, hkPlat.get(t.account_id))) continue;
     if (ANNUAL_FEE.test(`${t.name || ""} ${t.merchant || ""} ${t.detail?.original_description || ""}`)) continue;
     if (ignored(t, ig)) continue;
     const usd = usdOf(t, hkdDays, hkdRates);

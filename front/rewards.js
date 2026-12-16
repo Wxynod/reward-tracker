@@ -64,7 +64,26 @@
   // 年费（Annual / Membership Fee）：不产生积分；退回的年费（负数）也不扣积分
   const ANNUAL_FEE = /annual\s*(membership\s*)?fee|membership\s*fee|card\s*member\s*fee|annual\s*card\s*fee/i;
   const isAnnualFee = (t) => ANNUAL_FEE.test(`${t.name || ""} ${t.merchant || ""} ${t.detail?.original_description || ""}`);
-  const isBenefitCredit = (t) => t.amount < 0 && BENEFIT_CREDIT.test(`${t.name || ""} ${t.merchant || ""}`);
+  // benefit_credit：app.js 载入时按卡片额度的 detect 认出来的返现（例如 Amex HK 白金卡 Local Dining Credit，入账名就是餐厅名）
+  const isBenefitCredit = (t) => t.amount < 0 && (!!t.benefit_credit || BENEFIT_CREDIT.test(`${t.name || ""} ${t.merchant || ""}`));
+
+  // Amex HK 白金卡 Local Dining Credit：月结单导入的记录「其他詳情」写着 LocalDiningOffer；网页同步的记录没有优惠名，
+  // 入账名就是餐厅名，只能按「正好 HK$500 的入账 + 10 天内同一家店（同地址或同名开头）有一笔 ≥ HK$500 的消费」认。
+  // 同店普通退款也会有对应消费，所以只认正好额度这个数，别的金额一律当退款
+  const LOCAL_DINING_OFFER = /local\s*dining/i;
+  const shopKey = (s) => String(s || "").toUpperCase().replace(/[^A-Z0-9]+/g, " ").trim();
+  function hkOfferCredit(offerRe, amount) {
+    return (t, cardTxns) => {
+      const hkd = t.orig_amount ?? t.amount;
+      if (!(hkd < 0) || t.pending || t.category) return false;
+      if (t.detail?.offer) return offerRe.test(t.detail.offer);
+      if (Math.abs(hkd + amount) > 0.005) return false;
+      const addr = t.detail?.location?.address, nm = shopKey(t.name);
+      return cardTxns.some((c) => (c.orig_amount ?? c.amount) >= amount && !c.pending
+        && Math.abs(Date.parse(c.date) - Date.parse(t.date)) <= 10 * 864e5
+        && ((addr && c.detail?.location?.address === addr) || (nm && shopKey(c.name).startsWith(nm))));
+    };
+  }
 
   // Chase「Top / Select Streaming Services」历次名单（2019–2025 各季条款 + 2027 Q1 公布信息）。
   // Apple Music / Apple TV+ 扣款都是 APPLE.COM/BILL，和 iCloud、App Store 分不开，不自动算；需要时在编辑模式里按商户记住倍数
@@ -174,7 +193,13 @@
       ] },
     // 香港发行（region: "HK"）：港币计价、没有 MCC，本站不估算积分（noEarn）；季度加赏由 Amex HK Tracker 脚本追踪
     amex_hk_plat: { name: "HK Platinum Card", issuer: "American Express", program: "amex_mr_hk", region: "HK", match: /platinum/i, base: 1,
-      noEarn: true, note: "香港卡：本站不估算积分，季度加赏看 Amex HK Tracker", rules: [] },
+      noEarn: true, note: "香港卡：本站不估算积分，季度加赏看 Amex HK Tracker", rules: [],
+      // currency: HKD → 按港币原额统计、显示；detect：入账名不带 credit 字样，按上面的 hkOfferCredit 认
+      credits: [
+        { key: "local_dining", name: "Local Dining 餐饮报销", amount: 500, currency: "HKD", period: "half",
+          detect: hkOfferCredit(LOCAL_DINING_OFFER, 500),
+          note: "在白金卡指定的香港本地餐厅消费，每半年返 HK$500" },
+      ] },
     amex_hk_explorer: { name: "HK Explorer Card", issuer: "American Express", program: "amex_mr_hk", region: "HK", match: /explorer/i, base: 1,
       noEarn: true, note: "香港卡：本站不估算积分，季度加赏看 Amex HK Tracker", rules: [] },
     amex_plat: { name: "Platinum Card", issuer: "American Express", program: "amex_mr", match: /platinum/i, base: 1,

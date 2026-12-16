@@ -261,6 +261,7 @@ async function ingest(data) {
   });
   // Apple Card（CSV 上传）：账单日 / 还款日 / 上期账单按规则现算
   if (window.RT_APPLE) for (const a of Object.values(state.accounts)) if (RT_APPLE.is(a)) a.liability = RT_APPLE.liability(a, state.txns, today());
+  tagDetectedCredits();
   $("#fx-warning").hidden = !(pulseRates.estimated || hkdRates.estimated);
   render();
   renderFetchTimes();
@@ -666,16 +667,34 @@ function creditWindow(period, t0) {
   return { start: `${y}-01-01`, end: `${y}-12-31`, label: `${y} 全年` };
 }
 
+// 额度带 detect 的（入账名认不出是返现，例如 Amex HK 白金卡 Local Dining Credit 记成餐厅名）：载入时按卡认一遍，
+// 打上 benefit_credit = 额度 key，之后 isBenefitCredit（分析、周报不算消费）和权益任务都认这个标记
+function tagDetectedCredits() {
+  for (const a of Object.values(state.accounts)) {
+    const defs = R.PRODUCTS[productOf(a)]?.credits?.filter((d) => d.detect);
+    if (!defs?.length) continue;
+    const ts = state.txns.filter((t) => t.account_id === a.id);
+    for (const t of ts) {
+      const d = defs.find((x) => x.detect(t, ts));
+      if (d) t.benefit_credit = d.key;
+    }
+  }
+}
+
 function cardCreditUsage(a, defs, t0) {
+  const defOf = (t) => (t.benefit_credit ? defs.find((d) => d.key === t.benefit_credit)
+    : defs.find((d) => d.match?.test(`${t.name || ""} ${t.merchant || ""}`)));
   const posted = state.txns.filter((t) => t.account_id === a.id && R.isBenefitCredit(t))
-    .map((t) => ({ t, def: defs.find((d) => d.match.test(`${t.name || ""} ${t.merchant || ""}`)) }))
+    .map((t) => ({ t, def: defOf(t) }))
     .filter((x) => x.def);
   return defs.map((d) => {
     const w = creditWindow(d.period, t0);
     const hits = posted.filter((x) => x.def === d && x.t.date >= w.start && x.t.date <= w.end).map((x) => x.t)
       .sort((x, y) => (x.date < y.date ? 1 : -1));
     const total = d.amount * (d.times || 1);
-    const used = Math.max(0, Math.min(total, -hits.reduce((s, t) => s + t.amount, 0)));
+    // 港币额度按港币原额算（state.txns 里已经换成美元，orig_amount 是原币）
+    const val = (t) => (d.currency && t.orig_currency === d.currency ? t.orig_amount : t.amount);
+    const used = Math.max(0, Math.min(total, -hits.reduce((s, t) => s + val(t), 0)));
     return { d, w, hits, total, used, done: used >= total - 0.01 };
   });
 }
@@ -687,23 +706,27 @@ function cardCreditCards(t0) {
     if (!product?.credits?.length) return "";
     const rows = cardCreditUsage(a, product.credits, t0);
     const allDone = rows.every((r) => r.done);
+    const periods = new Set(product.credits.map((d) => d.period));
+    const reset = [periods.has("year") && "全年额度 1/1 重置", periods.has("half") && "半年额度 1/1、7/1 重置"].filter(Boolean).join("，");
     return `<div class="card benefit auto credits ${allDone ? "done" : ""}">
       <div class="benefit-head">
         <h3>${esc(product.name)} 报销额度 · ${t0.slice(0, 4)}</h3>
         <span class="tag auto-tag">自动</span>
       </div>
-      <div class="meta">${esc(cardNameMask(a))} · 按这张卡的报销入账自动统计 · 全年额度 1/1 重置，半年额度 1/1、7/1 重置</div>
+      <div class="meta">${esc(cardNameMask(a))} · 按这张卡的报销入账自动统计 · ${reset}</div>
       ${rows.map(({ d, w, hits, total, used, done }) => {
         const daysLeft = Math.ceil((new Date(w.end) - new Date(t0)) / 864e5);
         const parts = [];
         if (d.times > 1) parts.push(`${Math.min(hits.length, d.times)} / ${d.times} 次`);
-        parts.push(done ? "额度已用满" : `可用 ${fmt(total - used)}`);
+        const cur = d.currency || "USD";
+        parts.push(done ? "额度已用满" : `可用 ${fmt(total - used, cur)}`);
         if (!done) parts.push(`剩 ${daysLeft} 天`);
         if (hits.length) parts.push(`最近到账 ${mdOf(hits[0].date)}`);
+        if (hits.length && d.detect) parts.push(hits[0].name);   // 入账名就是餐厅名，顺手写上在哪用的
         return `<div class="credit-row ${done ? "done" : ""}">
         <div class="credit-name"><b>${esc(d.name)}</b><span>${esc(w.label)}</span></div>
         <div class="bar"><i style="width:${((used / total) * 100).toFixed(1)}%"></i></div>
-        <div class="nums"><span>${fmt(used)} / ${fmt(total)}</span><span class="left">${esc(parts.join(" · "))}</span></div>
+        <div class="nums"><span>${fmt(used, cur)} / ${fmt(total, cur)}</span><span class="left">${esc(parts.join(" · "))}</span></div>
         ${d.note ? `<div class="credit-note">${esc(d.note)}</div>` : ""}
       </div>`;
       }).join("")}
