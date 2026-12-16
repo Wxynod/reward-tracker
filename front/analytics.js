@@ -7,7 +7,7 @@
   const OTHER_COLOR = "#a39c90";
   // 浅 → 深，单一色相；用 CSS 变量，夜间模式自动换成暗底 → 亮红的版本
   const HEAT = ["var(--heat-0)", "var(--heat-1)", "var(--heat-2)", "var(--heat-3)", "var(--heat-4)"];
-  const { NO_SPEND, WEEK, iso, parse, addDays, dow } = RT_UTIL;   // 日期全部按本地日历日 YYYY-MM-DD
+  const { NO_SPEND, WEEK, iso, parse, addDays, dow, settled } = RT_UTIL;   // 日期全部按本地日历日 YYYY-MM-DD
 
   const ui = { card: "", group: "card", single: "", node: { lv: "year", k: String(new Date().getFullYear()) } };
   const D = window.RT_DRILL;
@@ -47,12 +47,12 @@
     }));
   }
 
-  // 消费 = 信用卡上的购物净额（退款冲减；还款、转账、费用、权益返现、手动设为「不计入分析」的不算）
+  // 消费 = 信用卡上已入账的购物净额（退款冲减；还款、转账、费用、权益返现、手动设为「不计入分析」、处理中的不算），
+  // 按刷卡日归到哪一天（settled：t.date 已换成刷卡日）
+  const isSpend = (t) => !NO_SPEND.has(t.category) && !R.isBenefitCredit(t) && !R.isAnnualFee(t) && !window.RT_IGNORE?.isIgnored(t);
   function spendTxns() {
     const credit = new Set(creditAccounts().map((a) => a.id));
-    return state.txns.filter((t) =>
-      credit.has(t.account_id) && !NO_SPEND.has(t.category) && !R.isBenefitCredit(t) && !R.isAnnualFee(t) && !window.RT_IGNORE?.isIgnored(t) &&
-      (!ui.card || t.account_id === ui.card));
+    return settled(state.txns.filter((t) => credit.has(t.account_id) && isSpend(t) && (!ui.card || t.account_id === ui.card)));
   }
 
   // ------------------------------------------------------------ 渲染入口
@@ -321,7 +321,7 @@
   // ------------------------------------------------------------ 单卡分析
   function singleCard(cards, from, today) {
     const credit = new Set(creditAccounts().map((a) => a.id));
-    const spendOf = (id) => state.txns.filter((t) => t.account_id === id && credit.has(id) && !NO_SPEND.has(t.category) && !R.isBenefitCredit(t) && !window.RT_IGNORE?.isIgnored(t));
+    const spendOf = (id) => settled(state.txns.filter((t) => t.account_id === id && credit.has(id) && isSpend(t)));
     // 默认选：上方筛选的卡；否则所选时间内消费最多的卡
     let id = ui.single || ui.card;
     if (!id || !cards.some((c) => c.id === id)) {

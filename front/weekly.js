@@ -5,7 +5,7 @@
 // 文案：整块带 data-i18n-skip，中英文都在这里按 RT_I18N.lang 直接生成（类别名走 RT_I18N.t）。
 
 (function () {
-  const { NO_SPEND, EN, L, T, addDays, dow, todayLocal } = RT_UTIL;   // 日期：本地日历日，周一为一周第一天
+  const { NO_SPEND, EN, L, T, addDays, dow, todayLocal, settled } = RT_UTIL;   // 日期：本地日历日，周一为一周第一天
   const KEY = "rt_weekly_excl";
   const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
   const WD = { zh: ["一", "二", "三", "四", "五", "六", "日"], en: ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"] };
@@ -34,9 +34,9 @@
   const selected = () => { const ex = excluded(); return cards().filter((a) => !ex.has(a.id)); };
 
   // ------------------------------------------------------------ 数据
-  // 消费 = 信用卡上的购物净额（退款冲减；还款、转账、费用、年费、权益返现不算），和「分析」页口径一致
+  // 消费 = 信用卡上已入账的购物净额（退款冲减；还款、转账、费用、年费、权益返现、处理中的不算），按刷卡日归周，和「分析」页口径一致
   function spendOf(ids) {
-    return state.txns.filter((t) => ids.has(t.account_id) && !NO_SPEND.has(t.category) && !R.isBenefitCredit(t) && !R.isAnnualFee(t) && !window.RT_IGNORE?.isIgnored(t));
+    return settled(state.txns.filter((t) => ids.has(t.account_id) && !NO_SPEND.has(t.category) && !R.isBenefitCredit(t) && !R.isAnnualFee(t) && !window.RT_IGNORE?.isIgnored(t)));
   }
   function weeksIndex(list) {
     const by = new Map();

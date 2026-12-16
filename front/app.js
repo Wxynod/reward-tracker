@@ -472,25 +472,29 @@ function renderAccountSelects() {
   }
 }
 
+// 交易页：按刷卡日（授权日）归月、分组、排序——Plaid 的 date 是入账日，月底刷的卡会被算到下个月
+const txDay = RT_UTIL.txDay;
 function filteredTxns({ ignoreCat = false } = {}) {
   const cat = ignoreCat ? "" : state.catFilter;
   const acct = $("#f-account").value;
   const month = $("#f-month").value;
   return state.txns.filter((t) =>
     (!acct || t.account_id === acct) &&
-    (!month || t.date.startsWith(month)) &&
+    (!month || txDay(t).startsWith(month)) &&
     (!cat || I.info(t).key === cat)
-  );
+  ).sort((a, b) => (txDay(a) < txDay(b) ? 1 : txDay(a) > txDay(b) ? -1 : 0));   // 稳定排序：同一天保持原来的顺序
 }
 
 function renderTxns() {
   const list = filteredTxns();
-  const out = list.filter((t) => t.amount > 0).reduce((s, t) => s + t.amount, 0);
-  const inn = list.filter((t) => t.amount < 0).reduce((s, t) => s - t.amount, 0);
+  // 顶部汇总只算已入账的：处理中的多是预授权（酒店押金、加油、小费前的餐费），金额偏高、还可能撤销
+  const done = list.filter((t) => !t.pending), pend = list.length - done.length;
+  const out = done.filter((t) => t.amount > 0).reduce((s, t) => s + t.amount, 0);
+  const inn = done.filter((t) => t.amount < 0).reduce((s, t) => s - t.amount, 0);
   $("#summary").innerHTML = `
     <div class="stat"><div class="label">支出</div><div class="value">${fmt(out)}</div></div>
     <div class="stat"><div class="label">退款 / 还款</div><div class="value">${fmt(inn)}</div></div>
-    <div class="stat"><div class="label">笔数</div><div class="value">${list.length}</div></div>`;
+    <div class="stat"><div class="label">笔数</div><div class="value">${done.length}</div>${pend ? `<div class="stat-sub" data-i18n-skip title="${esc(RT_UTIL.L("处理中的交易入账后才计入", "Pending transactions are counted once they post"))}">${esc(RT_UTIL.L(`+${pend} 笔处理中`, `+${pend} pending`))}</div>` : ""}</div>`;
 
   renderCatBar();
 
@@ -501,11 +505,11 @@ function renderTxns() {
   if (!list.length) { $("#txn-list").innerHTML = `<div class="empty">没有符合条件的交易</div>`; return; }
 
   const groups = new Map();
-  for (const t of list) { if (!groups.has(t.date)) groups.set(t.date, []); groups.get(t.date).push(t); }
+  for (const t of list) { const k = txDay(t); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(t); }
 
   $("#txn-list").innerHTML = [...groups].map(([date, ts]) => {
     const d = new Date(date + "T00:00:00");
-    const dayOut = ts.filter((t) => t.amount > 0).reduce((s, t) => s + t.amount, 0);
+    const dayOut = ts.filter((t) => t.amount > 0 && !t.pending).reduce((s, t) => s + t.amount, 0);
     return `<div class="day">
       <div class="day-head"><span>${d.getMonth() + 1}月${d.getDate()}日 · 周${WEEK[d.getDay()]}</span><span>${dayOut ? "−" + fmt(dayOut) : ""}</span></div>
       ${ts.map(txnRow).join("")}
@@ -792,7 +796,7 @@ function renderAccounts() {
 function renderCatBar() {
   const sums = new Map();
   for (const t of filteredTxns({ ignoreCat: true })) {
-    if (t.amount <= 0) continue;
+    if (t.amount <= 0 || t.pending) continue;   // 和顶部汇总一样，处理中的不算
     const ic = I.info(t);
     if (["payment", "fee", "income", "benefit", "annual_fee"].includes(ic.key)) continue;
     const s = sums.get(ic.key) || { ...ic, total: 0 };

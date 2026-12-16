@@ -9,6 +9,15 @@
   const todayLocal = () => iso(new Date());
   const WEEK = ["一", "二", "三", "四", "五", "六", "日"];
 
+  // 交易日期 = 刷卡那天。Plaid 的 date 是入账日（晚 1–3 天），authorized_date 才是刷卡日；
+  // 没有授权日的（Citi 经 Plaid 不给）只能用入账日。香港 Amex / 汇丰导入时 date 本来就是交易日
+  const txDay = (t) => t.authorized_date || t.date;
+  // 统计用的交易（分析、周报、交易页汇总）：
+  // · 去掉处理中（Pending）的：很多是预授权（酒店、加油、餐厅小费前），金额偏高，还可能撤销，入账后再算
+  // · 日期换成刷卡日；原来的入账日留在 post_date
+  const settled = (list) => list.filter((t) => !t.pending)
+    .map((t) => (t.authorized_date && t.authorized_date !== t.date ? { ...t, date: t.authorized_date, post_date: t.date } : t));
+
   // 还款 / 转账 / 收入 / 银行费用：不算消费
   const NO_SPEND = new Set(["LOAN_PAYMENTS", "TRANSFER_IN", "TRANSFER_OUT", "INCOME", "BANK_FEES"]);
 
@@ -142,5 +151,5 @@
     panel.addEventListener("touchcancel", end);
   }
 
-  window.RT_UTIL = { pad, iso, parse, addDays, dow, todayLocal, WEEK, NO_SPEND, EN, LOC, L, T, swipeToClose, inHScroll, haptic, backOpen, backClose, narrowTouch, reduced };
+  window.RT_UTIL = { pad, iso, parse, addDays, dow, todayLocal, WEEK, NO_SPEND, EN, LOC, L, T, txDay, settled, swipeToClose, inHScroll, haptic, backOpen, backClose, narrowTouch, reduced };
 })();

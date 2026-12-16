@@ -124,14 +124,17 @@ export function weeklySummary(data, ws, excl = []) {
   const sum = { cur: 0, prev: 0, n: 0, top: null };
   const merch = new Map();
   for (const t of data.transactions) {
-    if (!credit.has(t.account_id) || t.date < prevWs || t.date > we) continue;
+    // 和网页周报口径一致：处理中的（预授权）不算；按刷卡日（授权日）归周，没有授权日才用入账日
+    if (t.pending) continue;
+    const day = t.authorized_date || t.date;
+    if (!credit.has(t.account_id) || day < prevWs || day > we) continue;
     if (NO_SPEND.has(t.category)) continue;
     if (t.amount < 0 && BENEFIT_CREDIT.test(`${t.name || ""} ${t.merchant || ""}`)) continue;
     if (ANNUAL_FEE.test(`${t.name || ""} ${t.merchant || ""} ${t.detail?.original_description || ""}`)) continue;
     if (ignored(t, ig)) continue;
     const usd = usdOf(t, hkdDays, hkdRates);
     if (usd == null) continue;
-    if (t.date < ws) { sum.prev += usd; continue; }
+    if (day < ws) { sum.prev += usd; continue; }
     sum.cur += usd;
     if (usd > 0) sum.n++;
     const k = String(t.merchant || t.name || "").trim();
