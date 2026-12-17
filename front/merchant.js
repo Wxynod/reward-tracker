@@ -250,13 +250,23 @@
       pasteNote = touch ? L("这个浏览器不能直接读剪贴板，换「上传图片」吧", "This browser can't read the clipboard. Use Upload an image instead.") : L(`这个浏览器不能直接读剪贴板，请按 ${pasteKey}`, `This browser can't read the clipboard directly. Press ${pasteKey} instead.`);
       return paint();
     }
+    // 浏览器可能先弹窗问要不要允许读剪贴板：等的时候显示「读取中」，太久没回应就提示改按快捷键（之后允许了照样能用）
+    pasting = true; pasteNote = ""; paint();
+    const slow = setTimeout(() => {
+      pasting = false;
+      pasteNote = touch ? L("没读到剪贴板，可以改用「上传图片」", "Couldn't read the clipboard. Try Upload an image instead.") : L(`没读到剪贴板，可以直接按 ${pasteKey}`, `Couldn't read the clipboard. Press ${pasteKey} instead.`);
+      paint();
+    }, 12000);
     try {
-      for (const item of await navigator.clipboard.read()) {
+      const items = await navigator.clipboard.read();
+      clearTimeout(slow); pasting = false;
+      for (const item of items) {
         const type = item.types.find((x) => x.startsWith("image/"));
         if (type) return usePasted(await item.getType(type));
       }
       pasteNote = L("剪贴板里没有图片，先复制一张再试", "There's no image on the clipboard. Copy one and try again.");
     } catch (err) {
+      clearTimeout(slow); pasting = false;
       pasteNote = err?.name === "NotAllowedError"
         ? (touch ? L("没能读到剪贴板。再点一次，出现「粘贴」时点它", "Couldn't read the clipboard. Tap again and choose Paste when it appears.") : L(`浏览器没允许读剪贴板，可以直接按 ${pasteKey}`, `The browser didn't allow reading the clipboard. Press ${pasteKey} instead.`))
         : L("剪贴板里没有图片，先复制一张再试", "There's no image on the clipboard. Copy one and try again.");
