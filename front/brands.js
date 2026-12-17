@@ -1,5 +1,8 @@
 // Reward Tracker — 商户品牌 logo（Brandfetch Logo API）。
-// 找域名的顺序：① 下面的连锁品牌对照表 ② Plaid 返回的商户网站 ③ Brandfetch 按名称搜索（只接受名称完全一致的结果）
+// 找域名的顺序：① 下面的连锁品牌对照表 ② Plaid 返回的商户网站 ③ Brandfetch 按名称搜索
+// 按名称搜索最容易认错（例如青衣城的餐厅 Hana 被认成同名的加密项目 hana.network），所以：
+//   · Plaid 已经给了这笔交易自己的 logo 时不搜，直接用 Plaid 的
+//   · 名称完全一致的品牌只有一个时才采用；同名的有好几个（Hana 有 5 个）就当没找到
 // 图片加载顺序：Brandfetch → Plaid 自带 logo → 彩色类别图标。
 
 (function () {
@@ -62,6 +65,7 @@
     const text = `${t.merchant || ""} ${t.name || ""}`;
     for (const [re, d] of BRANDS) if (re.test(text)) return d;
     if (t.website) return domainOf(t.website);
+    if (t.logo) return null;   // Plaid 按商户 ID 给的 logo 比按名字猜的可靠
     const key = norm(t.merchant);
     if (key && searched.has(key)) return searched.get(key);
     if (key && CLIENT_ID && !queue.includes(t.merchant)) queue.push(t.merchant);
@@ -81,14 +85,20 @@
         const r = await fetch(`https://api.brandfetch.io/v2/search/${encodeURIComponent(name)}?c=${encodeURIComponent(CLIENT_ID)}`);
         if (r.status === 429) { queue.unshift(name); break; }
         const list = r.ok ? await r.json() : [];
-        const hit = Array.isArray(list) && list.find((b) => norm(b.name) === key && b.domain);
-        searched.set(key, hit ? hit.domain : null);
-        if (hit) found = true;
+        searched.set(key, pickByName(list, key));
+        if (searched.get(key)) found = true;
       } catch { searched.set(key, null); }
       await new Promise((res) => setTimeout(res, 400));
     }
     busy = false;
     if (found && onFound) onFound();
+  }
+
+  // 搜索结果里名称完全一致、域名不同的品牌只有一个时才采用，否则不知道是哪一家，宁可不显示
+  function pickByName(list, key) {
+    if (!Array.isArray(list)) return null;
+    const domains = new Set(list.filter((b) => b && b.domain && norm(b.name) === key).map((b) => String(b.domain).toLowerCase()));
+    return domains.size === 1 ? [...domains][0] : null;
   }
 
   function logoUrl(domain, size = 96) {
@@ -101,5 +111,6 @@
     url: (t) => logoUrl(domainFor(t)),
     domainUrl: (domain, size = 128) => logoUrl(domain, size),
     searchPending: (cb) => { onFound = cb; drain(); },
+    _pickByName: (list, name) => pickByName(list, norm(name)),   // 测试用
   };
 })();
