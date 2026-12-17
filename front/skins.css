@@ -482,7 +482,6 @@ html[data-skin="aurora"] .card,
 html[data-skin="aurora"] .stat,
 html[data-skin="aurora"] .an-card,
 html[data-skin="aurora"] .program { border-color: rgb(160 190 255 / .14); }
-html[data-skin="aurora"] .brand h1 { background: linear-gradient(90deg, #8af0c8, #9fd3ff 45%, #c9b4ff); -webkit-background-clip: text; background-clip: text; color: transparent; }
 html[data-skin="aurora"] .masthead { border-bottom-color: rgb(160 190 255 / .3); }
 
 

@@ -186,7 +186,6 @@ export const SKINS = [
     radius: "14px",
     css: `
       .card, .stat, .an-card, .program { border-color: rgb(160 190 255 / .14); }
-      .brand h1 { background: linear-gradient(90deg, #8af0c8, #9fd3ff 45%, #c9b4ff); -webkit-background-clip: text; background-clip: text; color: transparent; }
       .masthead { border-bottom-color: rgb(160 190 255 / .3); }`,
   },
   {
