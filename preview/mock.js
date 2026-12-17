@@ -130,6 +130,19 @@
     addEventListener("load", () => setTimeout(() => {
       window.RT_DETAIL?.open(q.get("detail"));
       if (q.has("mpick")) setTimeout(() => window.RT_MERCHANT?.open(state.txns.find((t) => t.id === q.get("detail"))), 500);
+      // 再加 &mpaste=1：模拟按 ⌘V 粘贴一张示例图片（走真正的 paste 事件）
+      if (q.has("mpaste")) setTimeout(() => {
+        const c = document.createElement("canvas"); c.width = 240; c.height = 160;
+        const g = c.getContext("2d");
+        g.fillStyle = "#0f5c4a"; g.fillRect(0, 0, 240, 160);
+        g.fillStyle = "#fff"; g.font = "bold 44px sans-serif"; g.textAlign = "center"; g.textBaseline = "middle";
+        g.fillText("MALL", 120, 80);
+        c.toBlob((blob) => {
+          const dt = new DataTransfer();
+          dt.items.add(new File([blob], "paste.png", { type: "image/png" }));
+          document.querySelector("#mpick .d-panel")?.dispatchEvent(new ClipboardEvent("paste", { clipboardData: dt, bubbles: true }));
+        }, "image/png");
+      }, 1400);
     }, 1200));
   }
   // 打开指定标签页

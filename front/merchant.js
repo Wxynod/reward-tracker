@@ -1,6 +1,6 @@
 // Reward Tracker — 商户 logo 选择面板：在交易详情里点 logo 或「更换」打开。
 // 列出几个候选（Plaid 识别的交易对手和可信度、Plaid 给的网站 / logo、品牌对照表、Brandfetch 同名品牌），
-// 也可以自己搜品牌英文名、直接输入网址、上传一张图片，或者干脆不显示 logo。
+// 也可以自己搜品牌英文名、直接输入网址、上传或粘贴一张图片，或者干脆不显示 logo。
 // 选好后按银行原始描述记住（去掉门店号等数字），这家店以后的交易都用它。数据存取在 brands.js。
 // 用到 app.js 的全局：state、esc、toast、saveRewards、render；以及 RT_BRANDS、RT_DETAIL、RT_UTIL。
 (function () {
@@ -14,6 +14,7 @@
     check: '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>',
     none: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="8"/><path d="m6.5 6.5 11 11"/></svg>',
     upload: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg>',
+    paste: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="4.5" width="12" height="16" rx="2"/><path d="M9.5 4.5V4a1 1 0 0 1 1-1h3a1 1 0 0 1 1 1v.5"/><path d="M9.5 11h5M9.5 14.5h5"/></svg>',
     globe: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.6 3.6 5.6 3.6 9s-1.1 6.4-3.6 9c-2.5-2.6-3.6-5.6-3.6-9s1.1-6.4 3.6-9Z"/></svg>',
   };
 
@@ -23,6 +24,10 @@
   let found = [];         // 搜索结果
   let sel = null;         // 选中项的 id（cand:… / found:… / none / img）
   let upload = null;      // 上传的图片（data URL）
+  let pasted = null;      // 粘贴的图片（data URL）
+  let pasteNote = "", pasting = false;   // 粘贴那一行的提示（读不到剪贴板时说明原因）
+  const touch = matchMedia("(pointer: coarse)").matches;
+  const pasteKey = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent) ? "⌘V" : "Ctrl+V";
   let query = "", searching = false, searchMsg = "", timer = 0, seq = 0;
 
   // ---------------------------------------------------------------- 候选
@@ -84,6 +89,7 @@
   function selected() {
     if (sel === "none") return { none: 1 };
     if (sel === "img") return upload ? { img: upload, name: L("上传的图片", "Uploaded image") } : null;
+    if (sel === "paste") return pasted ? { img: pasted, name: L("粘贴的图片", "Pasted image") } : null;
     const [kind, id] = [sel?.slice(0, sel.indexOf(":")), sel?.slice(sel.indexOf(":") + 1)];
     const c = (kind === "cand" ? cands : found).find((x) => idOf(x) === id);
     return c ? { ...(c.domain ? { d: c.domain } : { img: c.img }), name: c.name || c.domain || "" } : null;
@@ -116,7 +122,7 @@
     } else {
       icon = thumb({ domain: s.d, img: s.img, name: s.name }, 56);
       name = s.name || s.d || "";
-      note = s.d ? s.d : L("你上传的图片", "Your uploaded image");
+      note = s.d ? s.d : L("图片已裁成正方形", "Cropped to a square");
     }
     return `<div class="mp-preview">${icon}<div class="mp-pv-txt"><b>${esc(name)}</b><small>${esc(note)}</small></div></div>
       <p class="mp-scope">${L("银行描述是", "Applies to every charge described as")} <code>${esc(t.detail?.original_description || t.name || t.merchant)}</code>${L(" 的交易都会用这个（门店号等数字不算）", " (numbers such as store IDs are ignored)")}</p>`;
@@ -129,7 +135,7 @@
       : "";
     const candBlock = cands.length
       ? `<h4>${L("推荐", "Suggestions")}</h4><div class="mp-list">${cands.map((c) => optRow(c, "cand")).join("")}</div>`
-      : `<h4>${L("推荐", "Suggestions")}</h4><p class="mp-msg">${L("Plaid 和品牌库都没有认出这家店。可以搜品牌英文名、输入网址，或者上传一张图片。", "Neither Plaid nor the brand library recognised this merchant. Search an English brand name, type a website, or upload an image.")}</p>`;
+      : `<h4>${L("推荐", "Suggestions")}</h4><p class="mp-msg">${L("Plaid 和品牌库都没有认出这家店。可以搜品牌英文名、输入网址，或者上传、粘贴一张图片。", "Neither Plaid nor the brand library recognised this merchant. Search an English brand name, type a website, or upload or paste an image.")}</p>`;
     return `${searchBlock}${candBlock}
       <h4>${L("其他", "Other")}</h4>
       <div class="mp-list">
@@ -139,6 +145,11 @@
           <span class="mp-txt"><b>${upload ? L("上传的图片", "Uploaded image") : L("上传图片", "Upload an image")}</b><small>${upload ? L("点这里换一张", "Tap to choose another") : L("例如商场 logo 的截图，会裁成正方形", "For example a screenshot of the mall's logo, cropped square")}</small></span>
           <span class="mp-radio">${ICO.check}</span>
         </label>
+        <button type="button" class="mp-opt mp-paste${sel === "paste" ? " on" : ""}" role="radio" aria-checked="${sel === "paste"}" data-mp-paste>
+          ${pasted ? thumb({ img: pasted, name: "?" }) : `<span class="mp-thumb plain" style="--s:40px">${ICO.paste}</span>`}
+          <span class="mp-txt"><b>${pasted ? L("粘贴的图片", "Pasted image") : L("粘贴图片", "Paste an image")}</b><small class="${pasteNote ? "mp-warn" : ""}">${esc(pasteSub())}</small></span>
+          <span class="mp-radio">${ICO.check}</span>
+        </button>
         <button type="button" class="mp-opt${sel === "none" ? " on" : ""}" role="radio" aria-checked="${sel === "none"}" data-pick="none">
           <span class="mp-thumb plain" style="--s:40px">${ICO.none}</span>
           <span class="mp-txt"><b>${L("不显示 logo", "No logo")}</b><small>${L("用彩色类别图标", "Use the coloured category icon")}</small></span>
@@ -204,7 +215,7 @@
   }
 
   // ---------------------------------------------------------------- 上传：裁成正方形，压成 128px JPEG（白底，透明 PNG 也不会变黑）
-  function processLogo(file) {
+  function processLogo(file) {   // file 也可以是剪贴板里的 Blob
     return new Promise((resolve, reject) => {
       const img = new Image();
       img.onload = () => {
@@ -220,6 +231,48 @@
       img.src = URL.createObjectURL(file);
     });
   }
+
+  // ---------------------------------------------------------------- 粘贴：点这一行读剪贴板，或者面板开着时直接按 ⌘V / Ctrl+V
+  function pasteSub() {
+    if (pasting) return L("读取剪贴板…", "Reading the clipboard…");
+    if (pasteNote) return pasteNote;
+    if (pasted) return touch ? L("点这里换成剪贴板里的新图", "Tap to use the image on your clipboard instead") : L(`点这里或按 ${pasteKey} 换成剪贴板里的新图`, `Click or press ${pasteKey} to use the image on your clipboard instead`);
+    return touch ? L("先复制一张图片，再点这里", "Copy an image first, then tap here") : L(`先复制一张图片，再点这里或直接按 ${pasteKey}`, `Copy an image first, then click here or press ${pasteKey}`);
+  }
+  async function usePasted(blob) {
+    pasting = true; pasteNote = ""; paint();
+    try { pasted = await processLogo(blob); sel = "paste"; }
+    catch (err) { pasteNote = err.message; }
+    pasting = false; paint();
+  }
+  async function readClipboard() {
+    if (!navigator.clipboard?.read) {
+      pasteNote = touch ? L("这个浏览器不能直接读剪贴板，换「上传图片」吧", "This browser can't read the clipboard. Use Upload an image instead.") : L(`这个浏览器不能直接读剪贴板，请按 ${pasteKey}`, `This browser can't read the clipboard directly. Press ${pasteKey} instead.`);
+      return paint();
+    }
+    try {
+      for (const item of await navigator.clipboard.read()) {
+        const type = item.types.find((x) => x.startsWith("image/"));
+        if (type) return usePasted(await item.getType(type));
+      }
+      pasteNote = L("剪贴板里没有图片，先复制一张再试", "There's no image on the clipboard. Copy one and try again.");
+    } catch (err) {
+      pasteNote = err?.name === "NotAllowedError"
+        ? (touch ? L("没能读到剪贴板。再点一次，出现「粘贴」时点它", "Couldn't read the clipboard. Tap again and choose Paste when it appears.") : L(`浏览器没允许读剪贴板，可以直接按 ${pasteKey}`, `The browser didn't allow reading the clipboard. Press ${pasteKey} instead.`))
+        : L("剪贴板里没有图片，先复制一张再试", "There's no image on the clipboard. Copy one and try again.");
+    }
+    paint();
+  }
+  // 面板开着时按 ⌘V / Ctrl+V：剪贴板里是图片就用它；是文字就照常粘进搜索框
+  window.addEventListener("paste", (e) => {
+    const el = document.getElementById("mpick");
+    if (!el || el.hidden) return;
+    const file = [...(e.clipboardData?.items || [])].find((i) => i.kind === "file" && i.type.startsWith("image/"))?.getAsFile();
+    if (!file) return;
+    e.preventDefault();
+    usePasted(file);
+    el.querySelector(".mp-paste")?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  });
 
   // ---------------------------------------------------------------- 保存
   async function save(val) {
@@ -257,7 +310,7 @@
         <div class="mp-searchbar">
           <label class="gs-field mp-field">${ICO.search}<input type="search" enterkeyhint="search" autocomplete="off" spellcheck="false" data-mp-q
             placeholder="${L("搜品牌英文名，或直接输入网址", "Search an English brand name, or type a website")}"></label>
-          <p class="mp-hint">${L("品牌库以英文品牌为主；小店、商场多半搜不到，知道网址就直接输入网址，或者上传图片。", "The library is mostly English brand names. Small shops and malls are often missing, so type the website or upload an image.")}</p>
+          <p class="mp-hint">${L("品牌库以英文品牌为主；小店、商场多半搜不到，知道网址就直接输入网址，或者上传、粘贴图片。", "The library is mostly English brand names. Small shops and malls are often missing, so type the website, or upload or paste an image.")}</p>
         </div>
         <div class="d-body mp-body"><div class="mp-lists"></div></div>
         <footer class="mp-foot"></footer>
@@ -268,6 +321,11 @@
       if (e.target.closest("[data-mp-close]")) return close();
       // 已经上传过一张：先点是选中它，选中后再点才是换一张
       if (e.target.closest(".mp-up") && upload && sel !== "img") { e.preventDefault(); sel = "img"; return paint(); }
+      if (e.target.closest("[data-mp-paste]")) {
+        if (pasting) return;
+        if (pasted && sel !== "paste") { sel = "paste"; pasteNote = ""; return paint(); }   // 已经粘过一张：先点是选中它
+        return readClipboard();
+      }
       const p = e.target.closest("[data-pick]");
       if (p) { sel = p.dataset.pick; return paint(); }
       if (e.target.closest("[data-mp-save]")) { const s = selected(); if (s) save(s); return; }
@@ -297,7 +355,7 @@
 
   function open(t) {
     txn = t;
-    upload = null; query = ""; found = []; searchMsg = ""; searching = false; seq++;
+    upload = null; pasted = null; pasteNote = ""; pasting = false; query = ""; found = []; searchMsg = ""; searching = false; seq++;
     cands = sortList(baseCandidates(t));
     sel = currentSel(t);
     savedSel = B.getOverride(t) ? selected() : null;
