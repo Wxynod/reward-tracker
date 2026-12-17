@@ -122,13 +122,9 @@
       <p class="mp-scope">${L("银行描述是", "Applies to every charge described as")} <code>${esc(t.detail?.original_description || t.name || t.merchant)}</code>${L(" 的交易都会用这个（门店号等数字不算）", " (numbers such as store IDs are ignored)")}</p>`;
   }
   function listsHTML() {
-    const dom = asDomain(query);
-    const extra = [];
-    if (dom) extra.push(optRow({ domain: dom, via: "url" }, "found"));
-    const res = found.filter((c) => c.via !== "url").map((c) => optRow(c, "found"));
     const searchBlock = query.trim()
       ? `<h4>${L("搜索结果", "Search results")}</h4>
-         <div class="mp-list">${extra.join("")}${res.join("")}</div>
+         <div class="mp-list">${found.map((c) => optRow(c, "found")).join("")}</div>
          ${searching ? `<p class="mp-msg">${L("搜索中…", "Searching…")}</p>` : searchMsg ? `<p class="mp-msg">${esc(searchMsg)}</p>` : ""}`
       : "";
     const candBlock = cands.length
@@ -174,7 +170,9 @@
   function onQuery(q) {
     query = q;
     clearTimeout(timer);
-    found = [];
+    // 输入的像网址：直接作为第一个结果，不用等搜索
+    const dom = asDomain(q);
+    found = dom ? [{ domain: dom, via: "url" }] : [];
     searchMsg = "";
     if (!q.trim()) { searching = false; paint(); return; }
     searching = true;
@@ -189,7 +187,7 @@
     try {
       const res = B.enabled && term.length >= 2 ? fromSearch(await B.search(term), term) : [];
       if (my !== seq) return;
-      found = res.filter((c) => !dom || c.domain !== dom);
+      found = [...(dom ? [{ domain: dom, via: "url" }] : []), ...res.filter((c) => c.domain !== dom)];
       searchMsg = !found.length && !dom
         ? (/[\u3400-\u9fff]/.test(q)
           ? L("品牌库里几乎只有英文名，中文名很难搜到。换成英文名或网址试试。", "The brand library is almost all English names. Try an English name or a website.")
@@ -201,7 +199,7 @@
     }
     searching = false;
     // 如果选中的是搜索结果，新的结果里没有它了就清掉
-    if (sel?.startsWith("found:") && !found.some((c) => `found:${idOf(c)}` === sel) && !(dom && sel === `found:d:${dom}`)) sel = null;
+    if (sel?.startsWith("found:") && !found.some((c) => `found:${idOf(c)}` === sel)) sel = null;
     paint();
   }
 
