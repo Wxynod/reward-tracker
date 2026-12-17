@@ -1,0 +1,776 @@
+/* 由 scripts/build_skins.mjs 根据 scripts/skins.mjs 生成，别直接改这个文件。
+   十套背景主题：5 套白天（水墨、晨雾、蓝图、包豪斯、樱）+ 5 套夜间（极光、霓虹、墨金、深海、磷光终端）。
+   theme.js 按当前是白天还是夜间，把选中的主题写到 <html data-skin="…">；没选（经典）就不写，样式照旧。
+   每套主题的文字对比度都按最坏的背景核对过（正文、次要文字、强调色 ≥ 4.5:1），见 scripts/skins-contrast.json。 */
+
+/* ---- 所有主题共用：背景图案铺在固定的一层上，大卡片半透明 + 毛玻璃，弹出层保持实心 */
+html[data-skin] body { background: transparent; }
+html[data-skin] body::before {
+  content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
+  background: var(--sk-art);
+}
+html[data-skin] :where(.card, .stat, .program, .an-card, .wk-card, .acct-toolbar, .ad-sec, .d-strip, .d-sec) {
+  background-color: var(--card-glass);
+  -webkit-backdrop-filter: blur(var(--sk-blur)) saturate(1.15); backdrop-filter: blur(var(--sk-blur)) saturate(1.15);
+}
+html[data-skin] :where(.card, .an-card, .wk-card, .program, .ad-sec) :where(.card, .an-card, .wk-card) {
+  -webkit-backdrop-filter: none; backdrop-filter: none;
+}
+html[data-skin] :is(.login-card, .settings, .picker, .csel-pop, #an-tip, .wk-arch, .msel-menu, #ign-pop) { background: var(--pop); }
+@media (max-width: 640px) and (pointer: coarse) {
+  html[data-skin] .tabs { background: color-mix(in srgb, var(--paper) 92%, transparent); }
+}
+/* 交易列表本来直接写在页面上，有背景主题时给它也垫一层半透明卡片 */
+html[data-skin] #txn-list:not(:empty) {
+  background-color: var(--card-glass); border: 1px solid var(--line); border-radius: var(--radius); padding: 4px 16px 10px;
+  -webkit-backdrop-filter: blur(var(--sk-blur)) saturate(1.15); backdrop-filter: blur(var(--sk-blur)) saturate(1.15);
+}
+@media (max-width: 640px) { html[data-skin] #txn-list:not(:empty) { padding: 2px 12px 8px; } }
+@keyframes skBlink { 50% { opacity: 0; } }
+
+/* ---- 设置里的主题选择器（没有背景主题时也要用，所以不加 [data-skin]） */
+.skin-picker { margin-top: 12px; display: grid; gap: 10px; }
+.sk-row { display: grid; gap: 6px; }
+.sk-label { font-size: 12px; color: var(--muted); letter-spacing: .04em; }
+.sk-grid { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; }
+.sk-btn {
+  display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 4px 2px 3px; min-width: 0;
+  border: 1px solid transparent; border-radius: 10px; background: none; cursor: pointer; color: var(--muted); font-size: 11.5px; line-height: 1.2;
+  transition: border-color .15s, color .15s, background .15s;
+}
+.sk-btn span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sk-btn:hover { color: var(--ink); background: rgb(var(--hov) / .05); }
+.sk-btn.on { color: var(--ink); border-color: var(--rule); }
+.sk-btn.live { border-color: var(--seal); font-weight: 600; }
+.sk-sw {
+  position: relative; display: block; width: 100%; max-width: 44px; aspect-ratio: 1; border-radius: 9px; overflow: hidden;
+  background: linear-gradient(135deg, var(--s0) 0 55%, var(--s1) 55%); box-shadow: inset 0 0 0 1px rgb(127 127 127 / .3);
+}
+.sk-sw b { position: absolute; border-radius: 50%; width: 30%; aspect-ratio: 1; }
+.sk-sw b:nth-child(1) { left: 14%; top: 16%; background: var(--s2); }
+.sk-sw b:nth-child(2) { left: 50%; top: 16%; background: var(--s3); }
+.sk-sw b:nth-child(3) { left: 14%; bottom: 14%; width: 66%; height: 9%; aspect-ratio: auto; border-radius: 2px; background: var(--s4); opacity: .85; }
+
+@media (prefers-reduced-motion: reduce) { html[data-skin] .brand h1::after { animation: none; } }
+
+/* ================================================ 白天 · 水墨（Ink Wash）：宣纸底，远山三层淡墨，右上一枚朱砂日 */
+html[data-skin="inkwash"] {
+  color-scheme: light;
+  background-color: #f2eee4;
+  --paper: #f4f0e7;
+  --ink: #1b1a17;
+  --muted: #514c45;
+  --seal: #ae2c25;
+  --jade: #2b6450;
+  --card: #fcfaf4;
+  --card-glass: rgb(252 250 244 / 0.82);
+  --pop: #fcfaf4;
+  --line: #dfddd7;
+  --rule-strong: #1b1a17;
+  --field: #ffffff;
+  --tint: #fcfaf4;
+  --tile: #f4f2ec;
+  --on-accent: #ffffff;
+  --seal-hover: #92251f;
+  --inverse: #1b1a17;
+  --on-inverse: #f4f0e7;
+  --track: #eae8e2;
+  --sunk: #efede7;
+  --sunk-2: #eae8e2;
+  --cell: #f2f0ea;
+  --conf: #ebe9e3;
+  --rule: #cbc9c3;
+  --rule-2: #c8c6c1;
+  --rule-3: #b0aea9;
+  --rule-4: #b8b7b2;
+  --rule-hover: #b8b7b2;
+  --rule-drop: #cbc9c3;
+  --muted-2: #514c45;
+  --pending-ink: #706b65;
+  --pending-tag: #514c45;
+  --chip-ink: #3b3833;
+  --note-bg: #f9f0dc;
+  --note-line: #eed9b0;
+  --soon-bg: #f7ece6;
+  --soon-line: #e9c9c2;
+  --jade-bg: #e7ebe4;
+  --jade-bg-2: #f2f3ec;
+  --heat-z: #f3f1eb;
+  --heat-0: #f7ece6;
+  --heat-1: #e9c7c0;
+  --heat-2: #d5938d;
+  --heat-3: #c26059;
+  --heat-4: #ae2c25;
+  --heat-fg-3: #141312;
+  --heat-fg-4: #ffffff;
+  --warn-ink: #875a00;
+  --gold-ink: #765916;
+  --stripe: rgb(81 76 69 / 0.05);
+  --hov: 27 26 23;
+  --sh: 16 16 14;
+  --sk-blur: 14px;
+  --sk-art:
+    url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20width%3D%27220%27%20height%3D%27220%27%20viewBox%3D%270%200%20220%20220%27%3E%3Cfilter%20id%3D%27n%27%3E%3CfeTurbulence%20type%3D%27fractalNoise%27%20baseFrequency%3D%270.85%27%20numOctaves%3D%272%27%20stitchTiles%3D%27stitch%27%2F%3E%3CfeColorMatrix%20values%3D%270%200%200%200%200.165%200%200%200%200%200.149%200%200%200%200%200.118%200%200%200%200.1%20-0.03%27%2F%3E%3C%2Ffilter%3E%3Crect%20width%3D%27100%25%27%20height%3D%27100%25%27%20filter%3D%27url(%2523n)%27%2F%3E%3C%2Fsvg%3E") 0 0 / 220px 220px repeat,
+    url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20width%3D%271440%27%20height%3D%27600%27%20viewBox%3D%270%200%201440%20600%27%20preserveAspectRatio%3D%27xMidYMax%20slice%27%3E%3Cg%20fill%3D%27%25231f1d19%27%3E%0A%20%20%20%20%20%20%20%20%20%20%3Cpath%20fill-opacity%3D%27.04%27%20d%3D%27M0%20300%20C160%20230%20250%20150%20380%20190%20C470%20215%20540%20120%20660%20150%20C800%20185%20860%2090%201000%20130%20C1120%20165%201220%20110%201440%20170%20L1440%20600%20L0%20600Z%27%2F%3E%0A%20%20%20%20%20%20%20%20%20%20%3Cpath%20fill-opacity%3D%27.055%27%20d%3D%27M0%20390%20C140%20330%20230%20300%20330%20330%20C430%20360%20520%20260%20640%20290%20C760%20320%20840%20380%20960%20340%20C1100%20295%201200%20250%201440%20320%20L1440%20600%20L0%20600Z%27%2F%3E%0A%20%20%20%20%20%20%20%20%20%20%3Cpath%20fill-opacity%3D%27.07%27%20d%3D%27M0%20480%20C120%20440%20220%20420%20320%20445%20C420%20470%20500%20410%20620%20430%20C760%20455%20880%20500%201000%20470%20C1120%20440%201260%20420%201440%20455%20L1440%20600%20L0%20600Z%27%2F%3E%0A%20%20%20%20%20%20%20%20%3C%2Fg%3E%3C%2Fsvg%3E") center bottom / max(100vw, 1100px) auto no-repeat,
+    radial-gradient(circle at 84% 14%, rgb(181 48 42 / .10) 0 70px, rgb(181 48 42 / .05) 72px, transparent 120px) no-repeat,
+    linear-gradient(180deg, #f2eee4 0%, #ebe5d8 100%);
+}
+html[data-skin="inkwash"] .brand h1 { letter-spacing: .18em; }
+html[data-skin="inkwash"] .masthead { border-bottom: 2px solid var(--ink); }
+
+
+/* ================================================ 白天 · 晨雾（Morning Haze）：桃色、淡紫、薄荷、天蓝四团柔光，毛玻璃卡片 */
+html[data-skin="haze"] {
+  color-scheme: light;
+  background-color: #f4f1f8;
+  --paper: #f7f5fb;
+  --ink: #221f33;
+  --muted: #58546b;
+  --seal: #c0345f;
+  --jade: #1b7059;
+  --card: #ffffff;
+  --card-glass: rgb(255 255 255 / 0.6);
+  --pop: #ffffff;
+  --line: #e2e2e4;
+  --rule-strong: #221f33;
+  --field: #ffffff;
+  --tint: #ffffff;
+  --tile: #f7f7f8;
+  --on-accent: #ffffff;
+  --seal-hover: #a12c50;
+  --inverse: #221f33;
+  --on-inverse: #f7f5fb;
+  --track: #ededef;
+  --sunk: #f2f2f3;
+  --sunk-2: #ededef;
+  --cell: #f5f5f6;
+  --conf: #eeeef0;
+  --rule: #ceced2;
+  --rule-2: #cccbd0;
+  --rule-3: #b4b3ba;
+  --rule-4: #bdbcc2;
+  --rule-hover: #bdbcc2;
+  --rule-drop: #ceced2;
+  --muted-2: #58546b;
+  --pending-ink: #767386;
+  --pending-tag: #58546b;
+  --chip-ink: #423f55;
+  --note-bg: #fcf4e6;
+  --note-line: #f0ddb8;
+  --soon-bg: #fbf1f4;
+  --soon-line: #f0ced9;
+  --jade-bg: #e8f1ee;
+  --jade-bg-2: #f4f8f7;
+  --heat-z: #f6f6f7;
+  --heat-0: #fbf1f4;
+  --heat-1: #efccd7;
+  --heat-2: #e09aaf;
+  --heat-3: #d06787;
+  --heat-4: #c0345f;
+  --heat-fg-3: #141312;
+  --heat-fg-4: #ffffff;
+  --warn-ink: #875a00;
+  --gold-ink: #785b1d;
+  --stripe: rgb(88 84 107 / 0.05);
+  --hov: 34 31 51;
+  --sh: 20 19 31;
+  --sk-blur: 26px;
+  --radius: 16px;
+  --sk-art:
+    radial-gradient(45vmax 40vmax at 8% 6%, #ffd9c7 0%, rgb(255 217 199 / 0) 70%) no-repeat,
+              radial-gradient(48vmax 42vmax at 92% 18%, #ddd5ff 0%, rgb(221 213 255 / 0) 70%) no-repeat,
+              radial-gradient(50vmax 45vmax at 18% 88%, #cdf1e3 0%, rgb(205 241 227 / 0) 70%) no-repeat,
+              radial-gradient(46vmax 40vmax at 88% 92%, #d3e7ff 0%, rgb(211 231 255 / 0) 70%) no-repeat,
+    url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20width%3D%27220%27%20height%3D%27220%27%20viewBox%3D%270%200%20220%20220%27%3E%3Cfilter%20id%3D%27n%27%3E%3CfeTurbulence%20type%3D%27fractalNoise%27%20baseFrequency%3D%270.9%27%20numOctaves%3D%272%27%20stitchTiles%3D%27stitch%27%2F%3E%3CfeColorMatrix%20values%3D%270%200%200%200%200.353%200%200%200%200%200.310%200%200%200%200%200.478%200%200%200%200.07%20-0.021%27%2F%3E%3C%2Ffilter%3E%3Crect%20width%3D%27100%25%27%20height%3D%27100%25%27%20filter%3D%27url(%2523n)%27%2F%3E%3C%2Fsvg%3E") 0 0 / 220px 220px repeat,
+    #f4f1f8;
+}
+html[data-skin="haze"] .card,
+html[data-skin="haze"] .stat,
+html[data-skin="haze"] .an-card,
+html[data-skin="haze"] .program { border-color: rgb(255 255 255 / .75); box-shadow: 0 8px 30px rgb(80 60 140 / .08), inset 0 1px 0 rgb(255 255 255 / .9); }
+html[data-skin="haze"] .masthead { border-bottom-color: rgb(34 31 51 / .25); }
+html[data-skin="haze"] .btn.primary { background: linear-gradient(135deg, #c0345f, #9b3fbf); border-color: transparent; }
+
+
+/* ================================================ 白天 · 蓝图（Blueprint）：工程制图纸：细网格 + 粗网格，角落一组圆规弧线 */
+html[data-skin="blueprint"] {
+  color-scheme: light;
+  background-color: #edf3f9;
+  --paper: #f1f6fb;
+  --ink: #0e2645;
+  --muted: #3d5069;
+  --seal: #a8360a;
+  --jade: #0f6e52;
+  --card: #fbfdff;
+  --card-glass: rgb(251 253 255 / 0.9);
+  --pop: #fbfdff;
+  --line: #dce1e7;
+  --rule-strong: #0e2645;
+  --field: #ffffff;
+  --tint: #fbfdff;
+  --tile: #f3f5f8;
+  --on-accent: #ffffff;
+  --seal-hover: #8d2d08;
+  --inverse: #0e2645;
+  --on-inverse: #f1f6fb;
+  --track: #e8ecf0;
+  --sunk: #edf0f4;
+  --sunk-2: #e8ecf0;
+  --cell: #f0f3f7;
+  --conf: #e9edf1;
+  --rule: #c7ced6;
+  --rule-2: #c4ccd4;
+  --rule-3: #aab4c0;
+  --rule-4: #b4bdc7;
+  --rule-hover: #b4bdc7;
+  --rule-drop: #c7ced6;
+  --muted-2: #3d5069;
+  --pending-ink: #5f6f84;
+  --pending-tag: #3d5069;
+  --chip-ink: #2a3f5b;
+  --note-bg: #f8f2e6;
+  --note-line: #eddbb8;
+  --soon-bg: #f5efee;
+  --soon-line: #e7cdc4;
+  --jade-bg: #e3efee;
+  --jade-bg-2: #eff6f6;
+  --heat-z: #f2f4f8;
+  --heat-0: #f5efee;
+  --heat-1: #e6cbc2;
+  --heat-2: #d29a85;
+  --heat-3: #bd6847;
+  --heat-4: #a8360a;
+  --heat-fg-3: #141312;
+  --heat-fg-4: #ffffff;
+  --warn-ink: #875a00;
+  --gold-ink: #735d22;
+  --stripe: rgb(61 80 105 / 0.05);
+  --hov: 14 38 69;
+  --sh: 8 23 41;
+  --sk-blur: 6px;
+  --radius: 4px;
+  --sk-art:
+    linear-gradient(rgb(37 99 170 / .07) 1px, transparent 1px) 0 0 / 12px 12px,
+              linear-gradient(90deg, rgb(37 99 170 / .07) 1px, transparent 1px) 0 0 / 12px 12px,
+    linear-gradient(rgb(37 99 170 / .12) 1px, transparent 1px) 0 0 / 60px 60px,
+              linear-gradient(90deg, rgb(37 99 170 / .12) 1px, transparent 1px) 0 0 / 60px 60px,
+    url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20width%3D%27600%27%20height%3D%27600%27%20viewBox%3D%270%200%20600%20600%27%3E%3Cg%20fill%3D%27none%27%20stroke%3D%27%25231c4f8a%27%20stroke-opacity%3D%27.13%27%20stroke-width%3D%271.2%27%3E%0A%20%20%20%20%20%20%20%20%20%20%3Ccircle%20cx%3D%27520%27%20cy%3D%27520%27%20r%3D%27120%27%2F%3E%3Ccircle%20cx%3D%27520%27%20cy%3D%27520%27%20r%3D%27190%27%20stroke-dasharray%3D%276%205%27%2F%3E%3Ccircle%20cx%3D%27520%27%20cy%3D%27520%27%20r%3D%27260%27%2F%3E%0A%20%20%20%20%20%20%20%20%20%20%3Cpath%20d%3D%27M520%20220%20V600%20M220%20520%20H600%20M330%20330%20L600%20600%27%2F%3E%3Cpath%20d%3D%27M410%20520%20A110%20110%200%200%201%20520%20410%27%20stroke-width%3D%272.4%27%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E") right bottom / min(60vw, 520px) auto no-repeat,
+    #edf3f9;
+}
+html[data-skin="blueprint"] .brand h1 { font-family: var(--font-mono); font-weight: 600; letter-spacing: -.02em; text-transform: uppercase; font-size: 26px; }
+html[data-skin="blueprint"] .masthead { border-bottom: 2px solid #1c4f8a; }
+html[data-skin="blueprint"] .card,
+html[data-skin="blueprint"] .stat,
+html[data-skin="blueprint"] .an-card,
+html[data-skin="blueprint"] .program { border-color: #b7cbe2; }
+html[data-skin="blueprint"] .section-title,
+html[data-skin="blueprint"] .rewards-head h2 { font-family: var(--font-mono); text-transform: uppercase; letter-spacing: .06em; font-size: 15px; }
+
+
+/* ================================================ 白天 · 包豪斯（Bauhaus）：奶油底上的红圆、蓝四分之一圆、黄方块和黑色细线，直角粗边框 */
+html[data-skin="bauhaus"] {
+  color-scheme: light;
+  background-color: #f1eadb;
+  --paper: #f4eee2;
+  --ink: #141312;
+  --muted: #57524a;
+  --seal: #c22f1e;
+  --jade: #1d6644;
+  --card: #fffdf7;
+  --card-glass: rgb(255 253 247 / 0.86);
+  --pop: #fffdf7;
+  --line: #e0dfd9;
+  --rule-strong: #141312;
+  --field: #ffffff;
+  --tint: #fffdf7;
+  --tile: #f7f5ef;
+  --on-accent: #ffffff;
+  --seal-hover: #a32719;
+  --inverse: #141312;
+  --on-inverse: #f4eee2;
+  --track: #eceae5;
+  --sunk: #f1efe9;
+  --sunk-2: #eceae5;
+  --cell: #f4f2ed;
+  --conf: #edebe6;
+  --rule: #cbcac5;
+  --rule-2: #c9c7c2;
+  --rule-3: #afada9;
+  --rule-4: #b9b7b2;
+  --rule-hover: #b9b7b2;
+  --rule-drop: #cbcac5;
+  --muted-2: #57524a;
+  --pending-ink: #757169;
+  --pending-tag: #57524a;
+  --chip-ink: #3c3934;
+  --note-bg: #fcf2df;
+  --note-line: #f0dbb2;
+  --soon-bg: #fbefe8;
+  --soon-line: #f0ccc3;
+  --jade-bg: #e8eee5;
+  --jade-bg-2: #f4f5ee;
+  --heat-z: #f6f4ee;
+  --heat-0: #fbefe8;
+  --heat-1: #f0cac1;
+  --heat-2: #e1968b;
+  --heat-3: #d16354;
+  --heat-4: #c22f1e;
+  --heat-fg-3: #141312;
+  --heat-fg-4: #ffffff;
+  --warn-ink: #875a00;
+  --gold-ink: #745714;
+  --stripe: rgb(87 82 74 / 0.05);
+  --hov: 20 19 18;
+  --sh: 12 11 11;
+  --sk-blur: 10px;
+  --radius: 0px;
+  --sk-art:
+    url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20width%3D%271440%27%20height%3D%271020%27%20viewBox%3D%270%200%201440%201020%27%20preserveAspectRatio%3D%27xMidYMid%20slice%27%3E%3Cg%3E%0A%20%20%20%20%20%20%20%20%20%20%3Ccircle%20cx%3D%271180%27%20cy%3D%27130%27%20r%3D%27150%27%20fill%3D%27%2523d23a2c%27%20fill-opacity%3D%27.13%27%2F%3E%0A%20%20%20%20%20%20%20%20%20%20%3Cpath%20d%3D%27M0%20760%20A260%20260%200%200%201%20260%201020%20L0%201020Z%27%20fill%3D%27%25231e4c9a%27%20fill-opacity%3D%27.13%27%2F%3E%0A%20%20%20%20%20%20%20%20%20%20%3Crect%20x%3D%271010%27%20y%3D%27700%27%20width%3D%27220%27%20height%3D%27220%27%20fill%3D%27%2523f0b400%27%20fill-opacity%3D%27.2%27%2F%3E%0A%20%20%20%20%20%20%20%20%20%20%3Crect%20x%3D%2770%27%20y%3D%2790%27%20width%3D%2726%27%20height%3D%27340%27%20fill%3D%27%2523161514%27%20fill-opacity%3D%27.08%27%2F%3E%0A%20%20%20%20%20%20%20%20%20%20%3Cpath%20d%3D%27M600%201020%20L1440%20420%27%20stroke%3D%27%2523161514%27%20stroke-opacity%3D%27.1%27%20stroke-width%3D%273%27%2F%3E%0A%20%20%20%20%20%20%20%20%20%20%3Ccircle%20cx%3D%27300%27%20cy%3D%27560%27%20r%3D%2760%27%20fill%3D%27none%27%20stroke%3D%27%25231e4c9a%27%20stroke-opacity%3D%27.16%27%20stroke-width%3D%2710%27%2F%3E%0A%20%20%20%20%20%20%20%20%3C%2Fg%3E%3C%2Fsvg%3E") center / cover no-repeat,
+    url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20width%3D%27220%27%20height%3D%27220%27%20viewBox%3D%270%200%20220%20220%27%3E%3Cfilter%20id%3D%27n%27%3E%3CfeTurbulence%20type%3D%27fractalNoise%27%20baseFrequency%3D%270.85%27%20numOctaves%3D%272%27%20stitchTiles%3D%27stitch%27%2F%3E%3CfeColorMatrix%20values%3D%270%200%200%200%200.227%200%200%200%200%200.196%200%200%200%200%200.149%200%200%200%200.08%20-0.024%27%2F%3E%3C%2Ffilter%3E%3Crect%20width%3D%27100%25%27%20height%3D%27100%25%27%20filter%3D%27url(%2523n)%27%2F%3E%3C%2Fsvg%3E") 0 0 / 220px 220px repeat,
+    #f1eadb;
+}
+html[data-skin="bauhaus"] .card,
+html[data-skin="bauhaus"] .stat,
+html[data-skin="bauhaus"] .an-card,
+html[data-skin="bauhaus"] .program,
+html[data-skin="bauhaus"] .filters > *,
+html[data-skin="bauhaus"] .month { border: 1.5px solid #141312; }
+html[data-skin="bauhaus"] .program,
+html[data-skin="bauhaus"] .stat,
+html[data-skin="bauhaus"] .an-card,
+html[data-skin="bauhaus"] .card { box-shadow: 5px 5px 0 rgb(20 19 18 / .85); }
+html[data-skin="bauhaus"] .btn { border-radius: 0; border-color: #141312; }
+html[data-skin="bauhaus"] .brand h1 { font-family: var(--font-sans); font-weight: 800; letter-spacing: -.01em; }
+html[data-skin="bauhaus"] .masthead { border-bottom: 4px solid #141312; }
+html[data-skin="bauhaus"] .tabs .tab-ink { height: 4px; border-radius: 0; background: #f0b400; }
+
+
+/* ================================================ 白天 · 樱（Sakura）：淡粉渐变，飘落的花瓣，左上一枝樱花 */
+html[data-skin="sakura"] {
+  color-scheme: light;
+  background-color: #fcf2f3;
+  --paper: #fcf4f5;
+  --ink: #2e2125;
+  --muted: #5c4650;
+  --seal: #b02f56;
+  --jade: #26704f;
+  --card: #fffafb;
+  --card-glass: rgb(255 250 251 / 0.84);
+  --pop: #fffafb;
+  --line: #e4dedf;
+  --rule-strong: #2e2125;
+  --field: #ffffff;
+  --tint: #fffafb;
+  --tile: #f8f2f4;
+  --on-accent: #ffffff;
+  --seal-hover: #942748;
+  --inverse: #2e2125;
+  --on-inverse: #fcf4f5;
+  --track: #eee9ea;
+  --sunk: #f2edee;
+  --sunk-2: #eee9ea;
+  --cell: #f6f0f1;
+  --conf: #efeaeb;
+  --rule: #d1cacc;
+  --rule-2: #cfc8ca;
+  --rule-3: #b8b0b2;
+  --rule-4: #c0b9bb;
+  --rule-hover: #c0b9bb;
+  --rule-drop: #d1cacc;
+  --muted-2: #5c4650;
+  --pending-ink: #79666f;
+  --pending-tag: #5c4650;
+  --chip-ink: #4a373f;
+  --note-bg: #fcf0e2;
+  --note-line: #f0d9b5;
+  --soon-bg: #f9ecef;
+  --soon-line: #ecc9d3;
+  --jade-bg: #e9ecea;
+  --jade-bg-2: #f4f3f2;
+  --heat-z: #f7f1f2;
+  --heat-0: #f9ecef;
+  --heat-1: #ebc7d2;
+  --heat-2: #d895a9;
+  --heat-3: #c4627f;
+  --heat-4: #b02f56;
+  --heat-fg-3: #141312;
+  --heat-fg-4: #ffffff;
+  --warn-ink: #875a00;
+  --gold-ink: #7c5b19;
+  --stripe: rgb(92 70 80 / 0.05);
+  --hov: 46 33 37;
+  --sh: 28 20 22;
+  --sk-blur: 12px;
+  --radius: 14px;
+  --sk-art:
+    url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20width%3D%27320%27%20height%3D%27320%27%20viewBox%3D%270%200%20320%20320%27%3E%3Cg%3E%0A%20%20%20%20%20%20%20%20%20%20%3Cpath%20d%3D%27M40%2060%20c10%20-14%2030%20-12%2030%204%20c-2%2012%20-18%2018%20-30%20-4z%27%20fill%3D%27%2523e597aa%27%20fill-opacity%3D%27.28%27%20transform%3D%27rotate(18%2055%2060)%27%2F%3E%0A%20%20%20%20%20%20%20%20%20%20%3Cpath%20d%3D%27M170%2030%20c8%20-10%2024%20-9%2024%203%20c-1%209%20-14%2013%20-24%20-3z%27%20fill%3D%27%2523f2bccb%27%20fill-opacity%3D%27.4%27%20transform%3D%27rotate(-30%20182%2030)%27%2F%3E%0A%20%20%20%20%20%20%20%20%20%20%3Cpath%20d%3D%27M120%20170%20c10%20-14%2030%20-12%2030%204%20c-2%2012%20-18%2018%20-30%20-4z%27%20fill%3D%27%2523e597aa%27%20fill-opacity%3D%27.22%27%20transform%3D%27rotate(70%20135%20170)%27%2F%3E%0A%20%20%20%20%20%20%20%20%20%20%3Cpath%20d%3D%27M230%20140%20c8%20-10%2024%20-9%2024%203%20c-1%209%20-14%2013%20-24%20-3z%27%20fill%3D%27%2523e597aa%27%20fill-opacity%3D%27.3%27%20transform%3D%27rotate(140%20242%20140)%27%2F%3E%0A%20%20%20%20%20%20%20%20%20%20%3Cpath%20d%3D%27M60%20250%20c8%20-10%2024%20-9%2024%203%20c-1%209%20-14%2013%20-24%20-3z%27%20fill%3D%27%2523f2bccb%27%20fill-opacity%3D%27.42%27%20transform%3D%27rotate(-80%2072%20250)%27%2F%3E%0A%20%20%20%20%20%20%20%20%20%20%3Cpath%20d%3D%27M260%20270%20c10%20-14%2030%20-12%2030%204%20c-2%2012%20-18%2018%20-30%20-4z%27%20fill%3D%27%2523f2bccb%27%20fill-opacity%3D%27.36%27%20transform%3D%27rotate(40%20275%20270)%27%2F%3E%0A%20%20%20%20%20%20%20%20%3C%2Fg%3E%3C%2Fsvg%3E") 0 0 / 320px 320px repeat,
+    url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20width%3D%27440%27%20height%3D%27260%27%20viewBox%3D%270%200%20440%20260%27%3E%3Cg%20fill%3D%27none%27%20stroke%3D%27%25235e3f42%27%20stroke-opacity%3D%27.14%27%20stroke-linecap%3D%27round%27%3E%0A%20%20%20%20%20%20%20%20%20%20%3Cpath%20d%3D%27M-10%2040%20C80%2070%20150%2060%20230%20120%20C290%20165%20330%20170%20400%20160%27%20stroke-width%3D%279%27%2F%3E%0A%20%20%20%20%20%20%20%20%20%20%3Cpath%20d%3D%27M150%2075%20C190%2030%20230%2020%20270%2010%27%20stroke-width%3D%275%27%2F%3E%3Cpath%20d%3D%27M260%20140%20C280%20190%20300%20210%20330%20230%27%20stroke-width%3D%274%27%2F%3E%3C%2Fg%3E%0A%20%20%20%20%20%20%20%20%3Cg%20fill%3D%27%2523e48aa1%27%20fill-opacity%3D%27.3%27%3E%0A%20%20%20%20%20%20%20%20%20%20%3Ccircle%20cx%3D%27270%27%20cy%3D%2712%27%20r%3D%2716%27%2F%3E%3Ccircle%20cx%3D%27330%27%20cy%3D%27230%27%20r%3D%2714%27%2F%3E%3Ccircle%20cx%3D%27400%27%20cy%3D%27160%27%20r%3D%2718%27%2F%3E%3Ccircle%20cx%3D%27205%27%20cy%3D%2795%27%20r%3D%2712%27%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E") left top / min(70vw, 440px) auto no-repeat,
+    linear-gradient(170deg, #fcf2f3 0%, #f6e5ea 100%);
+}
+html[data-skin="sakura"] .card,
+html[data-skin="sakura"] .stat,
+html[data-skin="sakura"] .an-card,
+html[data-skin="sakura"] .program { border-color: #f0d3da; box-shadow: 0 6px 22px rgb(176 47 86 / .07); }
+html[data-skin="sakura"] .masthead { border-bottom-color: #d9a4b2; }
+
+
+/* ================================================ 夜间 · 极光（Aurora）：深蓝夜空，绿、青、紫三条极光，稀疏的星点 */
+html[data-skin="aurora"] {
+  color-scheme: dark;
+  background-color: #070b18;
+  --paper: #0b1226;
+  --ink: #e9eef8;
+  --muted: #bfc8dc;
+  --seal: #c2adff;
+  --jade: #58e3a8;
+  --card: #121b36;
+  --card-glass: rgb(18 27 54 / 0.74);
+  --pop: #1d2640;
+  --line: #343d55;
+  --rule-strong: #525869;
+  --field: #0f172e;
+  --tint: #121b36;
+  --tile: #1a223d;
+  --on-accent: #060913;
+  --seal-hover: #cdbcff;
+  --inverse: #394159;
+  --on-inverse: #e9eef8;
+  --track: #232c46;
+  --sunk: #1f2842;
+  --sunk-2: #232c46;
+  --cell: #1c243f;
+  --conf: #222b45;
+  --rule: #414961;
+  --rule-2: #434c63;
+  --rule-3: #5b6378;
+  --rule-4: #525a70;
+  --rule-hover: #525a70;
+  --rule-drop: #414961;
+  --muted-2: #bfc8dc;
+  --pending-ink: #a0a9be;
+  --pending-tag: #bfc8dc;
+  --chip-ink: #d0d7e7;
+  --note-bg: #262938;
+  --note-line: #4a423d;
+  --soon-bg: #242a4a;
+  --soon-line: #3c3e66;
+  --jade-bg: #1a3344;
+  --jade-bg-2: #16253c;
+  --heat-z: #1b233e;
+  --heat-0: #1e2544;
+  --heat-1: #3e4068;
+  --heat-2: #6a649b;
+  --heat-3: #9689cd;
+  --heat-4: #c2adff;
+  --heat-fg-3: #0b1226;
+  --heat-fg-4: #060913;
+  --warn-ink: #e8b850;
+  --gold-ink: #e4bf68;
+  --stripe: rgb(191 200 220 / 0.03);
+  --hov: 255 255 255;
+  --sh: 0 0 0;
+  --sk-blur: 20px;
+  --radius: 14px;
+  --sk-art:
+    url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20width%3D%27400%27%20height%3D%27400%27%20viewBox%3D%270%200%20400%20400%27%3E%3Cg%20fill%3D%27%2523ffffff%27%3E%0A%20%20%20%20%20%20%20%20%20%20%3Ccircle%20cx%3D%2720%27%20cy%3D%2730%27%20r%3D%27.9%27%20fill-opacity%3D%27.5%27%2F%3E%3Ccircle%20cx%3D%27140%27%20cy%3D%2780%27%20r%3D%27.7%27%20fill-opacity%3D%27.4%27%2F%3E%3Ccircle%20cx%3D%27260%27%20cy%3D%2720%27%20r%3D%271%27%20fill-opacity%3D%27.5%27%2F%3E%0A%20%20%20%20%20%20%20%20%20%20%3Ccircle%20cx%3D%27330%27%20cy%3D%27140%27%20r%3D%27.6%27%20fill-opacity%3D%27.35%27%2F%3E%3Ccircle%20cx%3D%2780%27%20cy%3D%27190%27%20r%3D%27.8%27%20fill-opacity%3D%27.45%27%2F%3E%3Ccircle%20cx%3D%27210%27%20cy%3D%27240%27%20r%3D%27.6%27%20fill-opacity%3D%27.35%27%2F%3E%0A%20%20%20%20%20%20%20%20%20%20%3Ccircle%20cx%3D%27380%27%20cy%3D%27300%27%20r%3D%27.9%27%20fill-opacity%3D%27.45%27%2F%3E%3Ccircle%20cx%3D%2730%27%20cy%3D%27340%27%20r%3D%27.6%27%20fill-opacity%3D%27.35%27%2F%3E%3Ccircle%20cx%3D%27170%27%20cy%3D%27370%27%20r%3D%27.8%27%20fill-opacity%3D%27.4%27%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E") 0 0 / 400px 400px repeat,
+    radial-gradient(60vmax 22vmax at 25% 12%, rgb(63 224 160 / .2) 0%, rgb(63 224 160 / 0) 70%) no-repeat,
+              radial-gradient(55vmax 20vmax at 70% 6%, rgb(41 182 216 / .16) 0%, rgb(41 182 216 / 0) 70%) no-repeat,
+              radial-gradient(50vmax 26vmax at 88% 28%, rgb(138 92 255 / .2) 0%, rgb(138 92 255 / 0) 70%) no-repeat,
+    linear-gradient(180deg, #0b1631 0%, #070b18 70%);
+}
+html[data-skin="aurora"] .card,
+html[data-skin="aurora"] .stat,
+html[data-skin="aurora"] .an-card,
+html[data-skin="aurora"] .program { border-color: rgb(160 190 255 / .14); }
+html[data-skin="aurora"] .brand h1 { background: linear-gradient(90deg, #8af0c8, #9fd3ff 45%, #c9b4ff); -webkit-background-clip: text; background-clip: text; color: transparent; }
+html[data-skin="aurora"] .masthead { border-bottom-color: rgb(160 190 255 / .3); }
+
+
+/* ================================================ 夜间 · 霓虹（Synthwave）：紫黑天幕，地平线上一轮条纹落日，透视网格地面 */
+html[data-skin="neon"] {
+  color-scheme: dark;
+  background-color: #10041c;
+  --paper: #170826;
+  --ink: #fbf4ff;
+  --muted: #dcc8ee;
+  --seal: #ff80ca;
+  --jade: #3ff2cc;
+  --card: #1d0b30;
+  --card-glass: rgb(29 11 48 / 0.8);
+  --pop: #28173a;
+  --line: #413051;
+  --rule-strong: #60546b;
+  --field: #1a0a2b;
+  --tint: #1d0b30;
+  --tile: #251337;
+  --on-accent: #0c0413;
+  --seal-hover: #ff97d4;
+  --inverse: #453555;
+  --on-inverse: #fbf4ff;
+  --track: #2f1e41;
+  --sunk: #2a193c;
+  --sunk-2: #2f1e41;
+  --cell: #271539;
+  --conf: #2e1c40;
+  --rule: #4e3e5e;
+  --rule-2: #504160;
+  --rule-3: #685a76;
+  --rule-4: #60516e;
+  --rule-hover: #60516e;
+  --rule-drop: #4e3e5e;
+  --muted-2: #dcc8ee;
+  --pending-ink: #baa6cc;
+  --pending-tag: #dcc8ee;
+  --chip-ink: #e8daf5;
+  --note-bg: #301b33;
+  --note-line: #523738;
+  --soon-bg: #34173f;
+  --soon-line: #532755;
+  --jade-bg: #212743;
+  --jade-bg-2: #1f1738;
+  --heat-z: #261438;
+  --heat-0: #2d133b;
+  --heat-1: #562857;
+  --heat-2: #8e467d;
+  --heat-3: #c763a4;
+  --heat-4: #ff80ca;
+  --heat-fg-3: #170826;
+  --heat-fg-4: #0c0413;
+  --warn-ink: #e8b850;
+  --gold-ink: #e4bf68;
+  --stripe: rgb(220 200 238 / 0.03);
+  --hov: 255 255 255;
+  --sh: 0 0 0;
+  --sk-blur: 14px;
+  --radius: 10px;
+  --sk-art:
+    url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20width%3D%27400%27%20height%3D%27400%27%20viewBox%3D%270%200%20400%20400%27%3E%3Cdefs%3E%3ClinearGradient%20id%3D%27s%27%20x1%3D%270%27%20y1%3D%270%27%20x2%3D%270%27%20y2%3D%271%27%3E%3Cstop%20offset%3D%270%27%20stop-color%3D%27%2523ffcf5c%27%2F%3E%3Cstop%20offset%3D%27.55%27%20stop-color%3D%27%2523ff4f9a%27%2F%3E%3Cstop%20offset%3D%271%27%20stop-color%3D%27%2523b23ad8%27%2F%3E%3C%2FlinearGradient%3E%0A%20%20%20%20%20%20%20%20%20%20%3Cmask%20id%3D%27m%27%3E%3Crect%20width%3D%27400%27%20height%3D%27400%27%20fill%3D%27white%27%2F%3E%3Cg%20fill%3D%27black%27%3E%3Crect%20y%3D%27230%27%20width%3D%27400%27%20height%3D%278%27%2F%3E%3Crect%20y%3D%27262%27%20width%3D%27400%27%20height%3D%2711%27%2F%3E%3Crect%20y%3D%27296%27%20width%3D%27400%27%20height%3D%2714%27%2F%3E%3Crect%20y%3D%27330%27%20width%3D%27400%27%20height%3D%2718%27%2F%3E%3C%2Fg%3E%3C%2Fmask%3E%3C%2Fdefs%3E%0A%20%20%20%20%20%20%20%20%20%20%3Ccircle%20cx%3D%27200%27%20cy%3D%27200%27%20r%3D%27170%27%20fill%3D%27url(%2523s)%27%20fill-opacity%3D%27.2%27%20mask%3D%27url(%2523m)%27%2F%3E%3C%2Fsvg%3E") center 56vh / min(80vw, 520px) auto no-repeat,
+    url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20width%3D%271000%27%20height%3D%27400%27%20viewBox%3D%270%200%201000%20400%27%20preserveAspectRatio%3D%27none%27%3E%3Cg%20stroke%3D%27%2523ff3fa4%27%20stroke-opacity%3D%27.26%27%20stroke-width%3D%271.4%27%20fill%3D%27none%27%3E%0A%20%20%20%20%20%20%20%20%20%20%3Cpath%20d%3D%27M0%202%20H1000%27%2F%3E%3Cpath%20d%3D%27M0%2014%20H1000%27%2F%3E%3Cpath%20d%3D%27M0%2032%20H1000%27%2F%3E%3Cpath%20d%3D%27M0%2058%20H1000%27%2F%3E%3Cpath%20d%3D%27M0%2096%20H1000%27%2F%3E%3Cpath%20d%3D%27M0%20150%20H1000%27%2F%3E%3Cpath%20d%3D%27M0%20230%20H1000%27%2F%3E%3Cpath%20d%3D%27M0%20340%20H1000%27%2F%3E%0A%20%20%20%20%20%20%20%20%20%20%3Cpath%20d%3D%27M500%200%20L500%20400%27%2F%3E%3Cpath%20d%3D%27M450%200%20L250%20400%27%2F%3E%3Cpath%20d%3D%27M550%200%20L750%20400%27%2F%3E%3Cpath%20d%3D%27M400%200%20L0%20400%27%2F%3E%3Cpath%20d%3D%27M600%200%20L1000%20400%27%2F%3E%0A%20%20%20%20%20%20%20%20%20%20%3Cpath%20d%3D%27M350%200%20L-250%20400%27%2F%3E%3Cpath%20d%3D%27M650%200%20L1250%20400%27%2F%3E%3Cpath%20d%3D%27M300%200%20L-500%20400%27%2F%3E%3Cpath%20d%3D%27M700%200%20L1500%20400%27%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E") center bottom / 100% 34vh no-repeat,
+              linear-gradient(180deg, transparent calc(66vh - 2px), rgb(255 63 164 / .2) 66vh, rgb(59 13 69 / .5) calc(66vh + 30px), transparent 100vh) no-repeat,
+    linear-gradient(180deg, #10041c 0%, #2a0b3d 62%, #3b0d45 100%);
+}
+html[data-skin="neon"] .card,
+html[data-skin="neon"] .stat,
+html[data-skin="neon"] .an-card,
+html[data-skin="neon"] .program { border-color: rgb(80 240 255 / .28); box-shadow: 0 0 0 1px rgb(255 92 184 / .08), 0 0 24px rgb(80 240 255 / .08); }
+html[data-skin="neon"] .brand h1 { color: #ffe6f6; text-shadow: 0 0 6px rgb(255 92 184 / .8), 0 0 18px rgb(255 92 184 / .5); font-style: italic; }
+html[data-skin="neon"] .masthead { border-bottom: 1px solid rgb(80 240 255 / .55); box-shadow: 0 1px 12px rgb(80 240 255 / .25); }
+html[data-skin="neon"] .btn.primary { box-shadow: 0 0 14px rgb(255 92 184 / .45); }
+html[data-skin="neon"] .tabs .tab-ink { box-shadow: 0 0 10px var(--seal); }
+
+
+/* ================================================ 夜间 · 墨金（Art Deco）：近黑底上一层金色扇形鳞纹，四角暗角，金边卡片 */
+html[data-skin="deco"] {
+  color-scheme: dark;
+  background-color: #0e0d0b;
+  --paper: #12100c;
+  --ink: #f2e9d3;
+  --muted: #b5a98c;
+  --seal: #dcb45c;
+  --jade: #93cfa4;
+  --card: #1a1711;
+  --card-glass: rgb(26 23 17 / 0.88);
+  --pop: #25221b;
+  --line: #3d3930;
+  --rule-strong: #5a554c;
+  --field: #16140f;
+  --tint: #1a1711;
+  --tile: #221e18;
+  --on-accent: #090806;
+  --seal-hover: #e2c279;
+  --inverse: #413d34;
+  --on-inverse: #f2e9d3;
+  --track: #2b2821;
+  --sunk: #27241d;
+  --sunk-2: #2b2821;
+  --cell: #24201a;
+  --conf: #2a2720;
+  --rule: #4a453c;
+  --rule-2: #4c473e;
+  --rule-3: #635e53;
+  --rule-4: #5b564b;
+  --rule-hover: #5b564b;
+  --rule-drop: #4a453c;
+  --muted-2: #b5a98c;
+  --pending-ink: #998f76;
+  --pending-tag: #b5a98c;
+  --chip-ink: #cdc3a8;
+  --note-bg: #2d2617;
+  --note-line: #4f4022;
+  --soon-bg: #2d2719;
+  --soon-line: #493d23;
+  --jade-bg: #292d23;
+  --jade-bg-2: #202018;
+  --heat-z: #231f19;
+  --heat-0: #282216;
+  --heat-1: #4b3e24;
+  --heat-2: #7b6637;
+  --heat-3: #ac8d49;
+  --heat-4: #dcb45c;
+  --heat-fg-3: #12100c;
+  --heat-fg-4: #090806;
+  --warn-ink: #e8b850;
+  --gold-ink: #e4bf68;
+  --stripe: rgb(181 169 140 / 0.03);
+  --hov: 255 255 255;
+  --sh: 0 0 0;
+  --sk-blur: 8px;
+  --radius: 6px;
+  --sk-art:
+    url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20width%3D%2780%27%20height%3D%2780%27%20viewBox%3D%270%200%2080%2080%27%3E%3Cg%20fill%3D%27none%27%20stroke%3D%27%2523c9a24a%27%20stroke-opacity%3D%27.11%27%20stroke-width%3D%271%27%3E%0A%20%20%20%20%20%20%20%20%20%20%3Cpath%20d%3D%27M0%2040%20A40%2040%200%200%201%2080%2040%27%2F%3E%3Cpath%20d%3D%27M8%2040%20A32%2032%200%200%201%2072%2040%27%2F%3E%3Cpath%20d%3D%27M16%2040%20A24%2024%200%200%201%2064%2040%27%2F%3E%3Cpath%20d%3D%27M24%2040%20A16%2016%200%200%201%2056%2040%27%2F%3E%0A%20%20%20%20%20%20%20%20%20%20%3Cpath%20d%3D%27M-40%2080%20A40%2040%200%200%201%2040%2080%27%2F%3E%3Cpath%20d%3D%27M-32%2080%20A32%2032%200%200%201%2032%2080%27%2F%3E%3Cpath%20d%3D%27M-24%2080%20A24%2024%200%200%201%2024%2080%27%2F%3E%3Cpath%20d%3D%27M-16%2080%20A16%2016%200%200%201%2016%2080%27%2F%3E%0A%20%20%20%20%20%20%20%20%20%20%3Cpath%20d%3D%27M40%2080%20A40%2040%200%200%201%20120%2080%27%2F%3E%3Cpath%20d%3D%27M48%2080%20A32%2032%200%200%201%20112%2080%27%2F%3E%3Cpath%20d%3D%27M56%2080%20A24%2024%200%200%201%20104%2080%27%2F%3E%3Cpath%20d%3D%27M64%2080%20A16%2016%200%200%201%2096%2080%27%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E") 0 0 / 80px 80px repeat,
+    radial-gradient(130% 100% at 50% 40%, transparent 55%, rgb(0 0 0 / .55) 100%) no-repeat,
+    radial-gradient(120% 90% at 50% 30%, #16130d 0%, #0e0d0b 70%);
+}
+html[data-skin="deco"] .card,
+html[data-skin="deco"] .stat,
+html[data-skin="deco"] .an-card,
+html[data-skin="deco"] .program { border-color: rgb(220 180 92 / .38); box-shadow: inset 0 0 0 3px rgb(18 16 12 / .9), inset 0 0 0 4px rgb(220 180 92 / .16); }
+html[data-skin="deco"] .brand h1 { color: #e7c675; letter-spacing: .2em; text-transform: uppercase; font-size: 26px; }
+html[data-skin="deco"] .masthead { border-bottom: 1px solid #dcb45c; box-shadow: 0 3px 0 -2px rgb(220 180 92 / .5); padding-bottom: 18px; }
+html[data-skin="deco"] .section-title,
+html[data-skin="deco"] .rewards-head h2 { letter-spacing: .16em; text-transform: uppercase; color: #e7c675; }
+
+
+/* ================================================ 夜间 · 深海（Deep Sea）：上浅下深的海水，顶上透下来的光束，缓缓上浮的气泡 */
+html[data-skin="abyss"] {
+  color-scheme: dark;
+  background-color: #06293a;
+  --paper: #05202d;
+  --ink: #e6f7fb;
+  --muted: #aed0db;
+  --seal: #ffa184;
+  --jade: #4fe3c1;
+  --card: #072634;
+  --card-glass: rgb(7 38 52 / 0.76);
+  --pop: #12303e;
+  --line: #2b4754;
+  --rule-strong: #4d656f;
+  --field: #062331;
+  --tint: #072634;
+  --tile: #0f2d3b;
+  --on-accent: #031017;
+  --seal-hover: #ffb29a;
+  --inverse: #2f4c58;
+  --on-inverse: #e6f7fb;
+  --track: #193744;
+  --sunk: #143340;
+  --sunk-2: #193744;
+  --cell: #112f3d;
+  --conf: #183643;
+  --rule: #385460;
+  --rule-2: #3a5662;
+  --rule-3: #536d78;
+  --rule-4: #4a6570;
+  --rule-hover: #4a6570;
+  --rule-drop: #385460;
+  --muted-2: #aed0db;
+  --pending-ink: #90b1bd;
+  --pending-tag: #aed0db;
+  --chip-ink: #c4e0e8;
+  --note-bg: #1c3337;
+  --note-line: #424a3b;
+  --soon-bg: #20323c;
+  --soon-line: #434447;
+  --jade-bg: #103d45;
+  --jade-bg-2: #0b2f3b;
+  --heat-z: #102e3c;
+  --heat-0: #182f3a;
+  --heat-1: #454548;
+  --heat-2: #83645c;
+  --heat-3: #c18270;
+  --heat-4: #ffa184;
+  --heat-fg-3: #141312;
+  --heat-fg-4: #031017;
+  --warn-ink: #e8b850;
+  --gold-ink: #e4bf68;
+  --stripe: rgb(174 208 219 / 0.03);
+  --hov: 255 255 255;
+  --sh: 0 0 0;
+  --sk-blur: 16px;
+  --radius: 16px;
+  --sk-art:
+    linear-gradient(100deg, transparent 18%, rgb(110 225 255 / .06) 22%, transparent 27%, transparent 40%, rgb(110 225 255 / .06) 44%, transparent 50%, transparent 62%, rgb(110 225 255 / .07) 66%, transparent 71%) 0 0 / 100% 75vh no-repeat,
+    url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20width%3D%27300%27%20height%3D%27400%27%20viewBox%3D%270%200%20300%20400%27%3E%3Cg%20fill%3D%27none%27%20stroke%3D%27%25238fe9ff%27%20stroke-width%3D%271.2%27%3E%0A%20%20%20%20%20%20%20%20%20%20%3Ccircle%20cx%3D%2740%27%20cy%3D%2760%27%20r%3D%277%27%20stroke-opacity%3D%27.16%27%2F%3E%3Ccircle%20cx%3D%2762%27%20cy%3D%27110%27%20r%3D%274%27%20stroke-opacity%3D%27.16%27%2F%3E%3Ccircle%20cx%3D%27190%27%20cy%3D%2740%27%20r%3D%2710%27%20stroke-opacity%3D%27.14%27%2F%3E%0A%20%20%20%20%20%20%20%20%20%20%3Ccircle%20cx%3D%27230%27%20cy%3D%27200%27%20r%3D%275%27%20stroke-opacity%3D%27.15%27%2F%3E%3Ccircle%20cx%3D%27110%27%20cy%3D%27260%27%20r%3D%2712%27%20stroke-opacity%3D%27.12%27%2F%3E%3Ccircle%20cx%3D%27260%27%20cy%3D%27330%27%20r%3D%276%27%20stroke-opacity%3D%27.15%27%2F%3E%0A%20%20%20%20%20%20%20%20%20%20%3Ccircle%20cx%3D%2730%27%20cy%3D%27360%27%20r%3D%274%27%20stroke-opacity%3D%27.16%27%2F%3E%3Ccircle%20cx%3D%27150%27%20cy%3D%27380%27%20r%3D%273%27%20stroke-opacity%3D%27.16%27%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E") 0 0 / 300px 400px repeat,
+    linear-gradient(180deg, #06293a 0%, #031823 45%, #020a10 100%);
+}
+html[data-skin="abyss"] .card,
+html[data-skin="abyss"] .stat,
+html[data-skin="abyss"] .an-card,
+html[data-skin="abyss"] .program { border-color: rgb(143 233 255 / .15); box-shadow: 0 10px 30px rgb(0 0 0 / .35); }
+html[data-skin="abyss"] .masthead { border-bottom-color: rgb(143 233 255 / .35); }
+
+
+/* ================================================ 夜间 · 磷光终端（Phosphor）：老式 CRT：扫描线、中间微微发亮、角落一列淡淡的字符雨，标题后面有闪烁光标 */
+html[data-skin="phosphor"] {
+  color-scheme: dark;
+  background-color: #040805;
+  --paper: #06100a;
+  --ink: #c8f7d2;
+  --muted: #82b190;
+  --seal: #ffb43d;
+  --jade: #3dff8e;
+  --card: #09160d;
+  --card-glass: rgb(9 22 13 / 0.9);
+  --pop: #132117;
+  --line: #283a2d;
+  --rule-strong: #445a4a;
+  --field: #08130c;
+  --tint: #09160d;
+  --tile: #101e14;
+  --on-accent: #030805;
+  --seal-hover: #ffc260;
+  --inverse: #2b3f30;
+  --on-inverse: #c8f7d2;
+  --track: #18281d;
+  --sunk: #142419;
+  --sunk-2: #18281d;
+  --cell: #122016;
+  --conf: #17271c;
+  --rule: #334838;
+  --rule-2: #354a3a;
+  --rule-3: #4a6350;
+  --rule-4: #425a48;
+  --rule-hover: #425a48;
+  --rule-drop: #334838;
+  --muted-2: #82b190;
+  --pending-ink: #6c9578;
+  --pending-tag: #82b190;
+  --chip-ink: #9ecdaa;
+  --note-bg: #1e2514;
+  --note-line: #433f1f;
+  --soon-bg: #222612;
+  --soon-line: #443c19;
+  --jade-bg: #0f321c;
+  --jade-bg-2: #0c2213;
+  --heat-z: #111f15;
+  --heat-0: #1a2110;
+  --heat-1: #473e19;
+  --heat-2: #846525;
+  --heat-3: #c28d31;
+  --heat-4: #ffb43d;
+  --heat-fg-3: #06100a;
+  --heat-fg-4: #030805;
+  --warn-ink: #e8b850;
+  --gold-ink: #e4bf68;
+  --stripe: rgb(130 177 144 / 0.03);
+  --hov: 255 255 255;
+  --sh: 0 0 0;
+  --sk-blur: 4px;
+  --radius: 3px;
+  --sk-art:
+    repeating-linear-gradient(180deg, rgb(57 255 136 / .035) 0 1px, transparent 1px 3px),
+    url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20width%3D%2796%27%20height%3D%27180%27%20viewBox%3D%270%200%2096%20180%27%3E%3Cg%20fill%3D%27%252339ff88%27%20fill-opacity%3D%27.08%27%20font-family%3D%27monospace%27%20font-size%3D%2714%27%3E%0A%20%20%20%20%20%20%20%20%20%20%3Ctext%20x%3D%276%27%20y%3D%2720%27%3E7%3C%2Ftext%3E%3Ctext%20x%3D%276%27%20y%3D%2744%27%3EF%3C%2Ftext%3E%3Ctext%20x%3D%276%27%20y%3D%2768%27%3E3%3C%2Ftext%3E%3Ctext%20x%3D%276%27%20y%3D%2792%27%3E%EF%BD%B1%3C%2Ftext%3E%3Ctext%20x%3D%276%27%20y%3D%27116%27%3E0%3C%2Ftext%3E%3Ctext%20x%3D%276%27%20y%3D%27140%27%3E%EF%BE%88%3C%2Ftext%3E%0A%20%20%20%20%20%20%20%20%20%20%3Ctext%20x%3D%2736%27%20y%3D%2760%27%3E1%3C%2Ftext%3E%3Ctext%20x%3D%2736%27%20y%3D%2784%27%3E%EF%BE%90%3C%2Ftext%3E%3Ctext%20x%3D%2736%27%20y%3D%27108%27%3EC%3C%2Ftext%3E%3Ctext%20x%3D%2736%27%20y%3D%27132%27%3E9%3C%2Ftext%3E%3Ctext%20x%3D%2736%27%20y%3D%27156%27%3E%EF%BD%B4%3C%2Ftext%3E%0A%20%20%20%20%20%20%20%20%20%20%3Ctext%20x%3D%2766%27%20y%3D%2730%27%3E%EF%BE%83%3C%2Ftext%3E%3Ctext%20x%3D%2766%27%20y%3D%2754%27%3E4%3C%2Ftext%3E%3Ctext%20x%3D%2766%27%20y%3D%2778%27%3EB%3C%2Ftext%3E%3C%2Fg%3E%3C%2Fsvg%3E") 0 0 / 96px 180px repeat-y,
+    radial-gradient(90% 80% at 50% 45%, #07120a 0%, #040805 75%);
+}
+html[data-skin="phosphor"] .card,
+html[data-skin="phosphor"] .stat,
+html[data-skin="phosphor"] .an-card,
+html[data-skin="phosphor"] .program { border-color: rgb(61 255 142 / .28); }
+html[data-skin="phosphor"] .brand h1 { font-family: var(--font-mono); font-weight: 500; letter-spacing: 0; color: #3dff8e; text-shadow: 0 0 8px rgb(61 255 142 / .45); }
+html[data-skin="phosphor"] .brand h1::after { content: "▍"; margin-left: 4px; animation: skBlink 1.1s steps(1) infinite; }
+html[data-skin="phosphor"] .masthead { border-bottom: 1px dashed rgb(61 255 142 / .6); }
+html[data-skin="phosphor"] .section-title,
+html[data-skin="phosphor"] .rewards-head h2 { font-family: var(--font-mono); font-weight: 500; }
+html[data-skin="phosphor"] .section-title::before,
+html[data-skin="phosphor"] .rewards-head h2::before { content: "> "; color: var(--jade); }
+

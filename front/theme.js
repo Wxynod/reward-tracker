@@ -4,6 +4,9 @@
 //   auto 打开时按日出日落决定：日出到日落之间白天，其余夜间。位置默认按系统时区估算（不弹定位权限），
 //   设置里可以改用浏览器定位，取一次后只存两位小数的经纬度。
 // 过渡：手动切换从按钮处圆形展开；自动切换夜幕从上往下 / 晨光从下往上；不支持 View Transitions 时颜色渐变。
+// 背景主题（localStorage rt_skin）：{ light: id, dark: id }，白天、夜间各记一套，空 = 经典。
+//   清单在 skins.js（window.RT_SKINS，由 scripts/build_skins.mjs 生成），样式在 skins.css；
+//   选中的主题写到 <html data-skin="…">，跟着白天 / 夜间一起切换。
 (function () {
   const KEY = "rt_theme";
   const root = document.documentElement;
@@ -82,13 +85,26 @@
   }
   const want = () => (pref.auto ? solar().theme : pref.mode);
 
+  // ---------------------------------------------------------------- 背景主题
+  const SKEY = "rt_skin";
+  const SKINS = Array.isArray(window.RT_SKINS) ? window.RT_SKINS : [];
+  const skinById = (id) => SKINS.find((k) => k.id === id);
+  function loadSkin() {
+    try { const v = JSON.parse(localStorage.getItem(SKEY) || "{}"); return v && typeof v === "object" ? v : {}; } catch { return {}; }
+  }
+  let skins = loadSkin();
+  const skinFor = (theme) => { const k = skinById(skins[theme]); return k && k.mode === theme ? k : null; };
+
   // ---------------------------------------------------------------- 应用
   const PAPER = { light: "#f6f2ea", dark: "#141210" };
   function paint(theme) {
     root.dataset.theme = theme;
+    const k = skinFor(theme);
+    if (k) root.dataset.skin = k.id; else delete root.dataset.skin;
     const m = document.querySelector('meta[name="theme-color"]');
-    if (m) m.setAttribute("content", PAPER[theme]);
+    if (m) m.setAttribute("content", k ? k.paper : PAPER[theme]);
   }
+  const painted = (theme) => root.dataset.theme === theme && (root.dataset.skin || "") === (skinFor(theme)?.id || "");
   paint(want()); // 首帧前
 
   // ---------------------------------------------------------------- 字体：serif / sans / system（设备自带），存 rt_font
@@ -228,7 +244,7 @@
 
   let busy = null;
   function apply(theme, how = {}) {
-    if (root.dataset.theme === theme) return;
+    if (painted(theme)) return;
     const animate = how.animate !== false && !reduce() && document.visibilityState === "visible";
     const done = () => { window.dispatchEvent(new CustomEvent("rt-theme", { detail: { theme } })); syncUI(); };
     if (!animate) { paint(theme); done(); return; }
@@ -282,6 +298,7 @@
   window.addEventListener("storage", (e) => {
     if (e.key === FKEY) { font = FONTS[e.newValue] ? e.newValue : "serif"; loadFontCss(font); root.dataset.font = font; syncFontUI(); return; }
     if (e.key === FKKEY) { loadFontCss(font); return; }
+    if (e.key === SKEY) { skins = loadSkin(); apply(want(), { animate: false }); syncUI(); return; }
     if (e.key !== KEY) return;
     pref = load(); if (pref.mode !== "dark") pref.mode = "light"; pref.auto = !!pref.auto;
     apply(want(), { animate: false }); schedule();
@@ -298,6 +315,7 @@
       b.classList.toggle("on", b.dataset.themeSet === cur);
       b.setAttribute("aria-pressed", String(b.dataset.themeSet === cur));
     });
+    syncSkinUI();
     const sw = document.getElementById("theme-auto");
     sw.checked = pref.auto;
     const s = solar(), E = en();
@@ -337,9 +355,57 @@
     btn.hidden = p.src !== "geo" && !navigator.geolocation;
   }
 
+  // 选择器：白天一行、夜间一行，每行「经典」+ 5 套；按一下就换上（选另一种模式的主题会同时切到那种模式）
+  function swatch(k, mode) {
+    const c = k ? k.swatch : mode === "dark" ? ["#141210", "#1c1915", "#e5735f", "#72c29d", "#e6decf"] : ["#f6f2ea", "#fffdf8", "#a3312a", "#2f6b55", "#1f1c18"];
+    return `<i class="sk-sw" style="--s0:${c[0]};--s1:${c[1]};--s2:${c[2]};--s3:${c[3]};--s4:${c[4]}"><b></b><b></b><b></b></i>`;
+  }
+  function buildSkinUI() {
+    const box = document.getElementById("skin-picker");
+    if (!box || !SKINS.length) return;
+    const E = en();
+    box.innerHTML = ["light", "dark"].map((mode) => `<div class="sk-row" data-mode="${mode}">
+        <span class="sk-label">${E ? (mode === "dark" ? "Dark themes" : "Light themes") : (mode === "dark" ? "夜间主题" : "白天主题")}</span>
+        <div class="sk-grid" role="group">${[null, ...SKINS.filter((k) => k.mode === mode)].map((k) =>
+          `<button type="button" class="sk-btn" data-skin-set="${k ? k.id : ""}" data-skin-mode="${mode}">${swatch(k, mode)}<span>${k ? (E ? k.en : k.zh) : (E ? "Classic" : "经典")}</span></button>`).join("")}</div>
+      </div>`).join("");
+    box.dataset.lang = E ? "en" : "zh";
+  }
+  function syncSkinUI() {
+    const box = document.getElementById("skin-picker");
+    if (!box) return;
+    if (box.dataset.lang !== (en() ? "en" : "zh")) buildSkinUI();
+    const cur = root.dataset.theme;
+    box.querySelectorAll("[data-skin-set]").forEach((b) => {
+      const m = b.dataset.skinMode, on = (skinFor(m)?.id || "") === b.dataset.skinSet;
+      b.classList.toggle("on", on);
+      b.classList.toggle("live", on && m === cur);
+      b.setAttribute("aria-pressed", String(on));
+    });
+  }
+  function setSkin(id, mode, how = {}) {
+    if (id && !skinById(id)) return;
+    skins = { ...skins, [mode]: id || "" };
+    try { localStorage.setItem(SKEY, JSON.stringify(skins)); } catch { /* 隐私模式 */ }
+    if (mode !== root.dataset.theme) {   // 选了另一种模式的主题：一起切过去（和直接按白天 / 夜间一样）
+      pref.mode = mode;
+      if (pref.auto && mode !== solar().theme) pref.auto = false;
+      save(); schedule();
+    }
+    apply(want(), how);
+    syncUI();
+  }
+
   function bind() {
     const sec = document.getElementById("theme-sec");
     if (!sec) return;
+    buildSkinUI();
+    sec.addEventListener("click", (e) => {
+      const b = e.target.closest("[data-skin-set]");
+      if (!b) return;
+      const r = b.getBoundingClientRect();
+      setSkin(b.dataset.skinSet, b.dataset.skinMode, { x: r.left + r.width / 2, y: r.top + r.height / 2 });
+    });
     sec.addEventListener("click", (e) => {
       const b = e.target.closest("[data-theme-set]");
       if (!b) return;
@@ -384,5 +450,5 @@
 
   schedule();
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", bind); else bind();
-  window.RT_THEME = { get: () => root.dataset.theme, set: (t) => apply(t), solar, pref: () => ({ ...pref }), font: () => font, setFont, setFontKey, clearFontKey };
+  window.RT_THEME = { get: () => root.dataset.theme, set: (t) => apply(t), solar, pref: () => ({ ...pref }), skin: () => root.dataset.skin || "", skins: () => ({ ...skins }), setSkin, font: () => font, setFont, setFontKey, clearFontKey };
 })();

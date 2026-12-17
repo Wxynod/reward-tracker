@@ -13,7 +13,8 @@
   <meta name="theme-color" content="#f6f2ea">
   <script src="mock.js"></script>
   <script src="../front/config.js?v=20261207e"></script>
-  <script src="../front/theme.js?v=20261207f"></script>
+  <script src="../front/skins.js?v=20261217a"></script>
+  <script src="../front/theme.js?v=20261217a"></script>
   <meta name="apple-mobile-web-app-title" content="记账本">
   <link rel="preconnect" href="https://reward-tracker.tom-rt.workers.dev" crossorigin>
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -21,6 +22,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="../front/fonts/cdhs.css?v=20261207e" media="print" onload="this.media='all'">
   <link rel="stylesheet" href="../front/style.css?v=20261216d">
+  <link rel="stylesheet" href="../front/skins.css?v=20261217a">
 </head>
 <body>
   <!-- 开屏加载进度（boot.js）。data-scripts = boot.js 之后、app.js 之前的 <script src> 个数，加减脚本时一起改 -->
@@ -70,6 +72,7 @@
                 <button type="button" data-theme-set="dark"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.6A8 8 0 0 1 9.4 4a8 8 0 1 0 10.6 10.6Z"/></svg>夜间</button>
               </div>
             </div>
+            <div id="skin-picker" class="skin-picker" data-i18n-skip></div>
             <div class="font-row">
               <span>字体</span>
               <div class="seg font-seg" role="group" aria-label="字体">

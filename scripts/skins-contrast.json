@@ -1,0 +1,92 @@
+[
+  {
+    "id": "inkwash",
+    "mode": "light",
+    "zh": "水墨",
+    "ink": 9.3,
+    "muted": 4.6,
+    "seal": 5.6,
+    "min": 4.55
+  },
+  {
+    "id": "haze",
+    "mode": "light",
+    "zh": "晨雾",
+    "ink": 10.9,
+    "muted": 4.9,
+    "seal": 4.6,
+    "min": 4.64
+  },
+  {
+    "id": "blueprint",
+    "mode": "light",
+    "zh": "蓝图",
+    "ink": 8.8,
+    "muted": 4.8,
+    "seal": 5.8,
+    "min": 4.76
+  },
+  {
+    "id": "bauhaus",
+    "mode": "light",
+    "zh": "包豪斯",
+    "ink": 11.4,
+    "muted": 4.8,
+    "seal": 4.8,
+    "min": 4.75
+  },
+  {
+    "id": "sakura",
+    "mode": "light",
+    "zh": "樱",
+    "ink": 8.7,
+    "muted": 4.8,
+    "seal": 5.5,
+    "min": 4.84
+  },
+  {
+    "id": "aurora",
+    "mode": "dark",
+    "zh": "极光",
+    "ink": 6.8,
+    "muted": 4.7,
+    "seal": 7.3,
+    "min": 4.7
+  },
+  {
+    "id": "neon",
+    "mode": "dark",
+    "zh": "霓虹",
+    "ink": 6.9,
+    "muted": 4.8,
+    "seal": 7.1,
+    "min": 4.81
+  },
+  {
+    "id": "deco",
+    "mode": "dark",
+    "zh": "墨金",
+    "ink": 12.9,
+    "muted": 6.7,
+    "seal": 8.1,
+    "min": 6.69
+  },
+  {
+    "id": "abyss",
+    "mode": "dark",
+    "zh": "深海",
+    "ink": 7.6,
+    "muted": 5.2,
+    "seal": 7,
+    "min": 5.15
+  },
+  {
+    "id": "phosphor",
+    "mode": "dark",
+    "zh": "磷光终端",
+    "ink": 12.7,
+    "muted": 6.2,
+    "seal": 9.4,
+    "min": 6.21
+  }
+]
