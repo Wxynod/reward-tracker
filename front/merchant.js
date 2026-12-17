@@ -228,13 +228,15 @@
     const t = txn, k = B.keyOf(t);
     if (!k) return toast(L("这笔交易没有可用的商户描述", "This transaction has no merchant description to match on"));
     if (val) val = { ...val, at: Date.now() };
+    const before = B.getOverride(t);
     B.setLocal(k, val);
     const next = structuredClone(state.rewards);
     next.merchants = { ...(next.merchants || {}) };
     if (val) next.merchants[k] = val; else delete next.merchants[k];
     if (!Object.keys(next.merchants).length) delete next.merchants;
     close();
-    await saveRewards(next, val ? L("商户 logo 已更新", "Merchant logo updated") : L("已恢复自动匹配", "Back to automatic matching"));
+    const ok = await saveRewards(next, val ? L("商户 logo 已更新", "Merchant logo updated") : L("已恢复自动匹配", "Back to automatic matching"));
+    if (!ok) { B.setLocal(k, before); render(); }   // 没存上：本机这份也退回去
     window.RT_DETAIL?.refresh();
   }
 
