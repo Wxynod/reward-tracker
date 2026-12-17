@@ -96,7 +96,7 @@
     rewards: { cards: {}, rules: {}, closing: {}, cardface: {}, ignore: { ids: {}, names: [] },
       balances: { chase_ur: { value: 164328, updated: day(40) }, citi_ty: { value: 74771, updated: day(40) },
         amex_mr: { value: 52310, updated: day(40) }, marriott: { value: 98400, updated: day(40) } } },
-    trackers: {}, fetch_meta: { last: { at: new Date().toISOString(), by: "cron" } }, fx: null,
+    trackers: {}, fetch_meta: { sync_at: new Date().toISOString(), fetch_at: new Date().toISOString() }, fx: null,
   };
   const replies = {
     "/api/data": data, "/api/logos": { logos: {} }, "/api/cardimgs": { images: {} }, "/api/cardlib": { cards: {} },
