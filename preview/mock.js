@@ -1,0 +1,117 @@
+// Reward Tracker — 主题预览用的假数据（只给 preview/index.html 用，不会部署到 GitHub Pages）。
+// 打开方式：preview/index.html?skin=<主题 id>&mode=light|dark&lang=zh|en&tab=rewards|txns|benefits|accounts|analytics
+// 拦截发往 Worker 的 /api/* 请求，返回一份虚构的账户和交易；页面其余部分（样式、渲染、主题）全部是真代码。
+(function () {
+  const q = new URLSearchParams(location.search);
+  const ls = (k, v) => { try { localStorage.setItem(k, v); } catch { /* ignore */ } };
+  // 登录态（假令牌，只对这里的假接口有效）
+  ls("rt_session", JSON.stringify({ token: "preview", exp: Date.now() + 864e5 }));
+  ls("rt_boot_ms", JSON.stringify({ scripts: 200, data: 100, rates: 50, render: 50, extras: 50 }));
+  const mode = q.get("mode") === "dark" ? "dark" : "light";
+  ls("rt_theme", JSON.stringify({ mode, auto: false }));
+  if (q.has("skin")) {
+    let cur = {};
+    try { cur = JSON.parse(localStorage.getItem("rt_skin") || "{}") || {}; } catch { /* ignore */ }
+    cur[mode] = q.get("skin");
+    ls("rt_skin", JSON.stringify(cur));
+  }
+  ls("rt_lang", q.get("lang") === "en" ? "en" : "zh");
+  if (q.has("font")) ls("rt_font", q.get("font"));
+
+  // ---------------------------------------------------------------- 假数据（日期按今天往回推）
+  const day = (n) => { const d = new Date(); d.setDate(d.getDate() - n); return d.toISOString().slice(0, 10); };
+  const ahead = (n) => day(-n);
+  const credit = (id, name, official, mask, bal, limit, due, stmt) => ({
+    id, name, official_name: official, mask, type: "credit", subtype: "credit card",
+    balance_current: bal, balance_available: limit - bal, limit, currency: "USD",
+    liability: { last_statement_balance: stmt, last_statement_issue_date: day(14), minimum_payment_amount: Math.min(stmt, 40),
+      next_payment_due_date: ahead(due), last_payment_amount: 412.55, last_payment_date: day(20), is_overdue: false },
+  });
+  const items = [
+    { item_id: "chase", institution: "Chase", source: "plaid", last_synced: new Date().toISOString(), liab_status: "ok", accounts: [
+      credit("csr", "Sapphire Reserve", "Chase Sapphire Reserve", "4821", 608.13, 20000, 6, 331.12),
+      credit("cfu", "Freedom Unlimited", "Chase Freedom Unlimited", "7730", 152.4, 9000, 11, 88.2),
+      { id: "chk", name: "Total Checking", official_name: "Chase Total Checking", mask: "0193", type: "depository", subtype: "checking",
+        balance_current: 6240.55, balance_available: 6240.55, limit: null, currency: "USD" },
+    ] },
+    { item_id: "citi", institution: "Citi", source: "plaid", last_synced: new Date().toISOString(), liab_status: "ok", accounts: [
+      credit("sp", "Strata Premier", "Citi Strata Premier", "5512", 245.9, 12000, 15, 199.0),
+    ] },
+    { item_id: "amex", institution: "American Express", source: "plaid", last_synced: new Date().toISOString(), liab_status: "ok", accounts: [
+      credit("gold", "Gold Card", "American Express Gold Card", "1008", 381.77, 0, 9, 260.33),
+      credit("bril", "Marriott Bonvoy Brilliant", "Marriott Bonvoy Brilliant American Express Card", "3006", 129.04, 15000, 3, 29.04),
+    ] },
+  ];
+  // [天数前, 账户, 商户, 金额, 类别, 细类, MCC, 渠道, pending]
+  const T = [
+    [0, "csr", "Blue Bottle Coffee", 6.75, "FOOD_AND_DRINK", "FOOD_AND_DRINK_COFFEE", "5814", "in store", true],
+    [0, "gold", "Whole Foods Market", 84.32, "FOOD_AND_DRINK", "FOOD_AND_DRINK_GROCERIES", "5411", "in store", true],
+    [1, "csr", "United Airlines", 412.6, "TRAVEL", "TRAVEL_FLIGHTS", "3000", "online", false],
+    [1, "cfu", "CVS Pharmacy", 23.18, "GENERAL_MERCHANDISE", "GENERAL_MERCHANDISE_PHARMACIES", "5912", "in store", false],
+    [1, "gold", "Nobu", 186.4, "FOOD_AND_DRINK", "FOOD_AND_DRINK_RESTAURANT", "5812", "in store", false],
+    [2, "sp", "Shell", 48.9, "TRANSPORTATION", "TRANSPORTATION_GAS", "5541", "in store", false],
+    [2, "csr", "Uber", 18.44, "TRANSPORTATION", "TRANSPORTATION_TAXIS_AND_RIDE_SHARES", "4121", "online", false],
+    [3, "bril", "Marriott Marquis", 329.0, "TRAVEL", "TRAVEL_LODGING", "3509", "in store", false],
+    [3, "cfu", "Amazon", 57.99, "GENERAL_MERCHANDISE", "GENERAL_MERCHANDISE_ONLINE_MARKETPLACES", "5942", "online", false],
+    [4, "gold", "Trader Joe's", 41.27, "FOOD_AND_DRINK", "FOOD_AND_DRINK_GROCERIES", "5411", "in store", false],
+    [4, "csr", "Spotify", 11.99, "ENTERTAINMENT", "ENTERTAINMENT_MUSIC_AND_AUDIO", "5815", "online", false],
+    [5, "sp", "Delta Air Lines", 268.3, "TRAVEL", "TRAVEL_FLIGHTS", "3058", "online", false],
+    [5, "chk", "Payroll", -3200, "INCOME", "INCOME_WAGES", null, "other", false],
+    [6, "csr", "Sweetgreen", 16.85, "FOOD_AND_DRINK", "FOOD_AND_DRINK_RESTAURANT", "5812", "in store", false],
+    [6, "cfu", "Apple", 2.99, "ENTERTAINMENT", "ENTERTAINMENT_TV_AND_MOVIES", "5818", "online", false],
+    [7, "gold", "DoorDash", 34.6, "FOOD_AND_DRINK", "FOOD_AND_DRINK_RESTAURANT", "5814", "online", false],
+    [8, "csr", "MTA", 34.0, "TRANSPORTATION", "TRANSPORTATION_PUBLIC_TRANSIT", "4111", "in store", false],
+    [9, "bril", "Marriott Bonvoy Brilliant Dining Credit", -25, "GENERAL_MERCHANDISE", "GENERAL_MERCHANDISE_OTHER_GENERAL_MERCHANDISE", null, "other", false],
+    [10, "sp", "Costco", 152.12, "GENERAL_MERCHANDISE", "GENERAL_MERCHANDISE_SUPERSTORES", "5300", "in store", false],
+    [11, "csr", "Chase Travel Hotel", 540.0, "TRAVEL", "TRAVEL_LODGING", "4722", "online", false],
+    [12, "gold", "Starbucks", 7.45, "FOOD_AND_DRINK", "FOOD_AND_DRINK_COFFEE", "5814", "in store", false],
+    [13, "cfu", "Target", 63.5, "GENERAL_MERCHANDISE", "GENERAL_MERCHANDISE_SUPERSTORES", "5310", "in store", false],
+    [14, "chk", "Chase Card Payment", 412.55, "LOAN_PAYMENTS", "LOAN_PAYMENTS_CREDIT_CARD_PAYMENT", null, "other", false],
+    [16, "csr", "Le Bernardin", 245.0, "FOOD_AND_DRINK", "FOOD_AND_DRINK_RESTAURANT", "5812", "in store", false],
+    [18, "sp", "Exxon", 39.2, "TRANSPORTATION", "TRANSPORTATION_GAS", "5541", "in store", false],
+    [20, "gold", "Whole Foods Market", 102.8, "FOOD_AND_DRINK", "FOOD_AND_DRINK_GROCERIES", "5411", "in store", false],
+    [22, "csr", "Airbnb", 380.0, "TRAVEL", "TRAVEL_LODGING", "7011", "online", false],
+    [25, "cfu", "Walgreens", 14.3, "GENERAL_MERCHANDISE", "GENERAL_MERCHANDISE_PHARMACIES", "5912", "in store", false],
+    [28, "gold", "Shake Shack", 22.1, "FOOD_AND_DRINK", "FOOD_AND_DRINK_FAST_FOOD", "5814", "in store", false],
+    [32, "csr", "Lyft", 26.7, "TRANSPORTATION", "TRANSPORTATION_TAXIS_AND_RIDE_SHARES", "4121", "online", false],
+    [36, "sp", "Hilton", 288.0, "TRAVEL", "TRAVEL_LODGING", "3504", "in store", false],
+    [40, "gold", "Eataly", 64.9, "FOOD_AND_DRINK", "FOOD_AND_DRINK_RESTAURANT", "5812", "in store", false],
+    [48, "cfu", "Best Buy", 199.99, "GENERAL_MERCHANDISE", "GENERAL_MERCHANDISE_ELECTRONICS", "5732", "in store", false],
+    [55, "csr", "Japan Airlines", 1240.0, "TRAVEL", "TRAVEL_FLIGHTS", "3006", "online", false],
+    [62, "bril", "Marriott Bonvoy", 510.0, "TRAVEL", "TRAVEL_LODGING", "3509", "online", false],
+    [75, "gold", "Whole Foods Market", 96.4, "FOOD_AND_DRINK", "FOOD_AND_DRINK_GROCERIES", "5411", "in store", false],
+    [90, "csr", "Delta Air Lines", 620.0, "TRAVEL", "TRAVEL_FLIGHTS", "3058", "online", false],
+    [120, "sp", "Costco", 210.5, "GENERAL_MERCHANDISE", "GENERAL_MERCHANDISE_SUPERSTORES", "5300", "in store", false],
+    [160, "gold", "Nobu", 240.0, "FOOD_AND_DRINK", "FOOD_AND_DRINK_RESTAURANT", "5812", "in store", false],
+    [220, "csr", "Four Seasons", 890.0, "TRAVEL", "TRAVEL_LODGING", "3640", "online", false],
+  ];
+  const transactions = T.map(([n, acct, merchant, amount, category, category_detail, mcc, channel, pending], i) => ({
+    id: "tx" + i, account_id: acct, date: day(n), authorized_date: day(n), name: merchant.toUpperCase(), merchant,
+    amount, currency: "USD", category, category_detail, mcc, channel, website: null, pending,
+    detail: { personal_finance_category: { primary: category, detailed: category_detail, confidence_level: "VERY_HIGH" } }, logo: null,
+  }));
+  const data = {
+    env: "production", items, transactions,
+    benefits: [{ id: "b1", name: "Amex Gold 开卡消费", account_id: "gold", type: "spend", target: 6000, start: day(60), end: ahead(30), keywords: "", note: "" }],
+    rewards: { cards: {}, rules: {}, closing: {}, cardface: {}, ignore: { ids: {}, names: [] },
+      balances: { chase_ur: { value: 164328, updated: day(40) }, citi_ty: { value: 74771, updated: day(40) },
+        amex_mr: { value: 52310, updated: day(40) }, marriott: { value: 98400, updated: day(40) } } },
+    trackers: {}, fetch_meta: { last: { at: new Date().toISOString(), by: "cron" } }, fx: null,
+  };
+  const replies = {
+    "/api/data": data, "/api/logos": { logos: {} }, "/api/cardimgs": { images: {} }, "/api/cardlib": { cards: {} },
+    "/api/font-key": { key: "" }, "/api/sync": data,
+  };
+  const real = window.fetch.bind(window);
+  window.fetch = (input, init) => {
+    const url = String(input && input.url || input);
+    const m = url.match(/^https:\/\/[^/]+\.workers\.dev(\/api\/[a-z-]+)/);
+    if (!m) return real(input, init);
+    const body = replies[m[1]] || {};
+    return new Promise((r) => setTimeout(() => r(new Response(JSON.stringify(body), { status: 200, headers: { "Content-Type": "application/json" } })), 30));
+  };
+  // 打开指定标签页
+  if (q.has("tab")) {
+    addEventListener("load", () => setTimeout(() => document.querySelector(`.tabs [data-tab="${q.get("tab")}"]`)?.click(), 400));
+  }
+})();
