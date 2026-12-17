@@ -1,0 +1,342 @@
+// Reward Tracker — 商户 logo 选择面板：在交易详情里点 logo 或「更换」打开。
+// 列出几个候选（Plaid 识别的交易对手和可信度、Plaid 给的网站 / logo、品牌对照表、Brandfetch 同名品牌），
+// 也可以自己搜品牌英文名、直接输入网址、上传一张图片，或者干脆不显示 logo。
+// 选好后按银行原始描述记住（去掉门店号等数字），这家店以后的交易都用它。数据存取在 brands.js。
+// 用到 app.js 的全局：state、esc、toast、saveRewards、render；以及 RT_BRANDS、RT_DETAIL、RT_UTIL。
+(function () {
+  const B = window.RT_BRANDS;
+  const { L } = RT_UTIL;
+  const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const confText = (c) => ({ VERY_HIGH: L("非常高", "very high"), HIGH: L("高", "high"), MEDIUM: L("中", "medium"), LOW: L("低", "low") }[c] || L("未知", "unknown"));
+  const ICO = {
+    close: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>',
+    search: '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>',
+    check: '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>',
+    none: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="8"/><path d="m6.5 6.5 11 11"/></svg>',
+    upload: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg>',
+    globe: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.6 3.6 5.6 3.6 9s-1.1 6.4-3.6 9c-2.5-2.6-3.6-5.6-3.6-9s1.1-6.4 3.6-9Z"/></svg>',
+  };
+
+  // 面板状态
+  let txn = null;         // 正在改的交易
+  let cands = [];         // 推荐候选
+  let found = [];         // 搜索结果
+  let sel = null;         // 选中项的 id（cand:… / found:… / none / img）
+  let upload = null;      // 上传的图片（data URL）
+  let query = "", searching = false, searchMsg = "", timer = 0, seq = 0;
+
+  // ---------------------------------------------------------------- 候选
+  const idOf = (c) => (c.domain ? `d:${c.domain}` : `i:${c.img}`);
+  function tagText(c) {
+    if (c.via === "plaid") return `Plaid · ${L("可信度", "confidence")} ${confText(c.conf)}`;
+    if (c.via === "plaid-site") return L("Plaid 提供的网站", "Website from Plaid");
+    if (c.via === "plaid-logo") return L("Plaid 提供的 logo", "Logo from Plaid");
+    if (c.via === "table") return L("品牌对照表", "Built-in brand list");
+    if (c.via === "exact") return L("名称完全一致", "Exact name match");
+    if (c.via === "similar") return L("名称相近", "Similar name");
+    if (c.via === "url") return L("你输入的网址", "The website you typed");
+    return "";
+  }
+  // 越可靠越靠前：Plaid 高可信度 > 品牌表 > Plaid 网站 / logo > 同名品牌（认证过的在前）> 相近名称 > Plaid 低可信度
+  function rank(c) {
+    const confScore = { VERY_HIGH: 100, HIGH: 95, MEDIUM: 70, LOW: 20, UNKNOWN: 15 };
+    if (c.via === "plaid") return confScore[c.conf] ?? 15;
+    return { table: 90, "plaid-site": 80, "plaid-logo": 75, exact: c.verified ? 50 : 45, similar: 30, url: 99 }[c.via] ?? 10;
+  }
+  function addTo(list, c) {
+    if (!c.domain && !c.img) return;
+    const id = idOf(c), old = list.find((x) => idOf(x) === id);
+    if (!old) list.push(c);
+    else if (rank(c) > rank(old)) Object.assign(old, c);
+  }
+  function baseCandidates(t) {
+    const list = [];
+    const auto = B.autoMatch(t, { queueSearch: false });
+    if (auto.src === "table") addTo(list, { domain: auto.domain, via: "table" });
+    for (const c of B.merchantCps(t)) {
+      if (c.website) addTo(list, { domain: B.domainOf(c.website), name: c.name, via: "plaid", conf: c.confidence_level || "UNKNOWN" });
+      else if (c.logo_url) addTo(list, { img: c.logo_url, name: c.name, via: "plaid", conf: c.confidence_level || "UNKNOWN" });
+    }
+    if (t.website) addTo(list, { domain: B.domainOf(t.website), via: "plaid-site" });
+    if (t.logo) addTo(list, { img: t.logo, name: t.merchant, via: "plaid-logo" });
+    return list;
+  }
+  function fromSearch(results, name) {
+    const key = B.norm(name);
+    return results.map((b) => ({ domain: b.domain, name: b.name, via: key && B.norm(b.name) === key ? "exact" : "similar", verified: b.verified }));
+  }
+  const sortList = (list) => list.sort((a, b) => rank(b) - rank(a));
+
+  // 「https://www.Foo.com.hk/zh/」→「foo.com.hk」；不像网址就返回 null
+  function asDomain(q) {
+    const s = q.trim().toLowerCase().replace(/^https?:\/\//, "").replace(/^www\./, "").split(/[/?#]/)[0];
+    return /^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(s) && /\.[a-z]{2,}$/.test(s) ? s : null;
+  }
+
+  // ---------------------------------------------------------------- 现在选的是哪个
+  function currentSel(t) {
+    const m = B.current(t);
+    if (m.src === "manual-none") return "none";
+    if (m.manual && m.img && !m.domain) { upload = m.img; return "img"; }
+    const id = m.domain ? `d:${m.domain}` : m.img ? `i:${m.img}` : null;
+    return id && cands.some((c) => idOf(c) === id) ? `cand:${id}` : m.src === "none" ? "none" : null;
+  }
+  function selected() {
+    if (sel === "none") return { none: 1 };
+    if (sel === "img") return upload ? { img: upload, name: L("上传的图片", "Uploaded image") } : null;
+    const [kind, id] = [sel?.slice(0, sel.indexOf(":")), sel?.slice(sel.indexOf(":") + 1)];
+    const c = (kind === "cand" ? cands : found).find((x) => idOf(x) === id);
+    return c ? { ...(c.domain ? { d: c.domain } : { img: c.img }), name: c.name || c.domain || "" } : null;
+  }
+
+  // ---------------------------------------------------------------- 画面
+  function thumb(c, size = 40) {
+    const srcs = c.domain ? B.candidateSrcs({ domain: c.domain }) : [c.img];
+    const letter = esc(String(c.name || c.domain || "?").replace(/^www\./, "")[0] || "?").toUpperCase();
+    return `<span class="mp-thumb" style="--s:${size}px"><i>${letter}</i>${srcs[0] ? `<img src="${esc(srcs[0])}" ${srcs.length > 1 ? `data-fallback="${esc(srcs.slice(1).join(" "))}"` : ""} alt="" loading="lazy" referrerpolicy="strict-origin-when-cross-origin" onload="this.parentNode.classList.add('ok')" onerror="dIconFail(this)">` : ""}</span>`;
+  }
+  function optRow(c, group) {
+    const id = `${group}:${idOf(c)}`;
+    const title = c.name || c.domain || L("Plaid 提供的 logo", "Logo from Plaid");
+    const sub = c.domain && c.name ? c.domain : "";
+    return `<button type="button" class="mp-opt${sel === id ? " on" : ""}" role="radio" aria-checked="${sel === id}" data-pick="${esc(id)}">
+        ${thumb(c)}
+        <span class="mp-txt"><b>${esc(title)}</b><small>${sub ? `${esc(sub)} · ` : ""}<span class="mp-tag t-${esc(c.via)}">${esc(tagText(c))}</span></small></span>
+        <span class="mp-radio">${ICO.check}</span>
+      </button>`;
+  }
+  function previewHTML() {
+    const s = selected();
+    const t = txn;
+    let icon, name, note;
+    if (!s || s.none) {
+      icon = `<span class="mp-thumb none" style="--s:56px">${ICO.none}</span>`;
+      name = s?.none ? L("不显示 logo", "No logo") : L("还没选", "Nothing selected");
+      note = s?.none ? L("这家店会显示类别图标", "This merchant will show its category icon") : L("从下面选一个，或者搜索", "Pick one below, or search");
+    } else {
+      icon = thumb({ domain: s.d, img: s.img, name: s.name }, 56);
+      name = s.name || s.d || "";
+      note = s.d ? s.d : L("你上传的图片", "Your uploaded image");
+    }
+    return `<div class="mp-preview">${icon}<div class="mp-pv-txt"><b>${esc(name)}</b><small>${esc(note)}</small></div></div>
+      <p class="mp-scope">${L("银行描述是", "Applies to every charge described as")} <code>${esc(t.detail?.original_description || t.name || t.merchant)}</code>${L(" 的交易都会用这个（门店号等数字不算）", " (numbers such as store IDs are ignored)")}</p>`;
+  }
+  function listsHTML() {
+    const dom = asDomain(query);
+    const extra = [];
+    if (dom) extra.push(optRow({ domain: dom, via: "url" }, "found"));
+    const res = found.filter((c) => c.via !== "url").map((c) => optRow(c, "found"));
+    const searchBlock = query.trim()
+      ? `<h4>${L("搜索结果", "Search results")}</h4>
+         <div class="mp-list">${extra.join("")}${res.join("")}</div>
+         ${searching ? `<p class="mp-msg">${L("搜索中…", "Searching…")}</p>` : searchMsg ? `<p class="mp-msg">${esc(searchMsg)}</p>` : ""}`
+      : "";
+    const candBlock = cands.length
+      ? `<h4>${L("推荐", "Suggestions")}</h4><div class="mp-list">${cands.map((c) => optRow(c, "cand")).join("")}</div>`
+      : `<h4>${L("推荐", "Suggestions")}</h4><p class="mp-msg">${L("Plaid 和品牌库都没有认出这家店。可以搜品牌英文名、输入网址，或者上传一张图片。", "Neither Plaid nor the brand library recognised this merchant. Search an English brand name, type a website, or upload an image.")}</p>`;
+    return `${searchBlock}${candBlock}
+      <h4>${L("其他", "Other")}</h4>
+      <div class="mp-list">
+        <label class="mp-opt mp-up${sel === "img" ? " on" : ""}" role="radio" aria-checked="${sel === "img"}">
+          <input type="file" accept="image/*" hidden data-mp-file>
+          ${upload ? thumb({ img: upload, name: "?" }) : `<span class="mp-thumb plain" style="--s:40px">${ICO.upload}</span>`}
+          <span class="mp-txt"><b>${upload ? L("上传的图片", "Uploaded image") : L("上传图片", "Upload an image")}</b><small>${upload ? L("点这里换一张", "Tap to choose another") : L("例如商场 logo 的截图，会裁成正方形", "For example a screenshot of the mall's logo, cropped square")}</small></span>
+          <span class="mp-radio">${ICO.check}</span>
+        </label>
+        <button type="button" class="mp-opt${sel === "none" ? " on" : ""}" role="radio" aria-checked="${sel === "none"}" data-pick="none">
+          <span class="mp-thumb plain" style="--s:40px">${ICO.none}</span>
+          <span class="mp-txt"><b>${L("不显示 logo", "No logo")}</b><small>${L("用彩色类别图标", "Use the coloured category icon")}</small></span>
+          <span class="mp-radio">${ICO.check}</span>
+        </button>
+      </div>`;
+  }
+  function footHTML() {
+    const manual = !!B.getOverride(txn);
+    const changed = JSON.stringify(selected() || null) !== JSON.stringify(savedSel || null);
+    return `${manual ? `<button type="button" class="btn ghost mp-reset" data-mp-reset>${L("恢复自动匹配", "Back to automatic")}</button>` : `<span class="mp-foot-note">${L("自动匹配：", "Automatic: ")}${esc(autoNote())}</span>`}
+      <button type="button" class="btn primary mp-save" data-mp-save ${selected() && changed ? "" : "disabled"}>${L("使用这个", "Use this")}</button>`;
+  }
+  function autoNote() {
+    const m = B.autoMatch(txn, { queueSearch: false });
+    return { table: L("品牌对照表", "brand list"), plaid: "Plaid", "plaid-site": L("Plaid 网站", "Plaid website"), "plaid-logo": L("Plaid logo", "Plaid logo"), name: L("同名品牌", "same-name brand"), none: L("没有匹配到", "no match") }[m.src] || "";
+  }
+  let savedSel = null;
+
+  function paint({ lists = true } = {}) {
+    const el = document.getElementById("mpick");
+    if (!el) return;
+    el.querySelector(".mp-pv").innerHTML = previewHTML();
+    if (lists) el.querySelector(".mp-lists").innerHTML = listsHTML();
+    el.querySelector(".mp-foot").innerHTML = footHTML();
+  }
+
+  // ---------------------------------------------------------------- 搜索
+  function onQuery(q) {
+    query = q;
+    clearTimeout(timer);
+    found = [];
+    searchMsg = "";
+    if (!q.trim()) { searching = false; paint(); return; }
+    searching = true;
+    paint();
+    timer = setTimeout(() => runSearch(q), 380);
+  }
+  async function runSearch(q) {
+    const my = ++seq;
+    const dom = asDomain(q);
+    // 输入的是网址：搜品牌库时用去掉后缀的名字（「maritimesquare.com.hk」→「maritimesquare」）
+    const term = dom ? dom.split(".")[0] : q.trim();
+    try {
+      const res = B.enabled && term.length >= 2 ? fromSearch(await B.search(term), term) : [];
+      if (my !== seq) return;
+      found = res.filter((c) => !dom || c.domain !== dom);
+      searchMsg = !found.length && !dom
+        ? (/[\u3400-\u9fff]/.test(q)
+          ? L("品牌库里几乎只有英文名，中文名很难搜到。换成英文名或网址试试。", "The brand library is almost all English names. Try an English name or a website.")
+          : L("没找到。试试别的英文写法，或者直接输入网址。", "Nothing found. Try another English spelling, or type the website."))
+        : "";
+    } catch (e) {
+      if (my !== seq) return;
+      searchMsg = e.rate ? L("搜得太快了，等几秒再试", "Too many searches. Wait a few seconds and try again.") : L("搜索失败，检查网络后再试", "Search failed. Check your connection and try again.");
+    }
+    searching = false;
+    // 如果选中的是搜索结果，新的结果里没有它了就清掉
+    if (sel?.startsWith("found:") && !found.some((c) => `found:${idOf(c)}` === sel) && !(dom && sel === `found:d:${dom}`)) sel = null;
+    paint();
+  }
+
+  // ---------------------------------------------------------------- 上传：裁成正方形，压成 128px JPEG（白底，透明 PNG 也不会变黑）
+  function processLogo(file) {
+    return new Promise((resolve, reject) => {
+      const img = new Image();
+      img.onload = () => {
+        const S = 128, w = img.naturalWidth, h = img.naturalHeight, side = Math.min(w, h);
+        const c = document.createElement("canvas"); c.width = S; c.height = S;
+        const g = c.getContext("2d");
+        g.fillStyle = "#fff"; g.fillRect(0, 0, S, S);
+        g.drawImage(img, (w - side) / 2, (h - side) / 2, side, side, 0, 0, S, S);
+        URL.revokeObjectURL(img.src);
+        resolve(c.toDataURL("image/jpeg", 0.86));
+      };
+      img.onerror = () => reject(new Error(L("读不了这张图片", "Couldn't read that image")));
+      img.src = URL.createObjectURL(file);
+    });
+  }
+
+  // ---------------------------------------------------------------- 保存
+  async function save(val) {
+    const t = txn, k = B.keyOf(t);
+    if (!k) return toast(L("这笔交易没有可用的商户描述", "This transaction has no merchant description to match on"));
+    if (val) val = { ...val, at: Date.now() };
+    B.setLocal(k, val);
+    const next = structuredClone(state.rewards);
+    next.merchants = { ...(next.merchants || {}) };
+    if (val) next.merchants[k] = val; else delete next.merchants[k];
+    if (!Object.keys(next.merchants).length) delete next.merchants;
+    close();
+    await saveRewards(next, val ? L("商户 logo 已更新", "Merchant logo updated") : L("已恢复自动匹配", "Back to automatic matching"));
+    window.RT_DETAIL?.refresh();
+  }
+
+  // ---------------------------------------------------------------- 打开 / 关闭
+  // 每次打开都重建，界面语言切换后文字跟着变
+  function shell() {
+    document.getElementById("mpick")?.remove();
+    const el = document.createElement("div");
+    el.id = "mpick";
+    el.hidden = true;
+    el.setAttribute("data-i18n-skip", "");
+    el.innerHTML = `<div class="d-backdrop" data-mp-close></div>
+      <div class="d-panel mp-panel" role="dialog" aria-modal="true" aria-labelledby="mp-title" tabindex="-1">
+        <div class="d-grab" aria-hidden="true"><span></span></div>
+        <header class="mp-head">
+          <div><h3 id="mp-title">${L("选择商户 logo", "Choose merchant logo")}</h3><p class="mp-sub"></p></div>
+          <button type="button" class="d-btn close" data-mp-close aria-label="${L("关闭", "Close")}">${ICO.close}</button>
+        </header>
+        <div class="mp-pv"></div>
+        <div class="mp-searchbar">
+          <label class="gs-field mp-field">${ICO.search}<input type="search" enterkeyhint="search" autocomplete="off" spellcheck="false" data-mp-q
+            placeholder="${L("搜品牌英文名，或直接输入网址", "Search an English brand name, or type a website")}"></label>
+          <p class="mp-hint">${L("品牌库以英文品牌为主；小店、商场多半搜不到，知道网址就直接输入网址，或者上传图片。", "The library is mostly English brand names. Small shops and malls are often missing, so type the website or upload an image.")}</p>
+        </div>
+        <div class="d-body mp-body"><div class="mp-lists"></div></div>
+        <footer class="mp-foot"></footer>
+      </div>`;
+    document.body.appendChild(el);
+
+    el.addEventListener("click", (e) => {
+      if (e.target.closest("[data-mp-close]")) return close();
+      // 已经上传过一张：先点是选中它，选中后再点才是换一张
+      if (e.target.closest(".mp-up") && upload && sel !== "img") { e.preventDefault(); sel = "img"; return paint(); }
+      const p = e.target.closest("[data-pick]");
+      if (p) { sel = p.dataset.pick; return paint(); }
+      if (e.target.closest("[data-mp-save]")) { const s = selected(); if (s) save(s); return; }
+      if (e.target.closest("[data-mp-reset]")) return save(null);
+    });
+    el.addEventListener("input", (e) => { if (e.target.matches("[data-mp-q]")) onQuery(e.target.value); });
+    el.addEventListener("change", async (e) => {
+      if (!e.target.matches("[data-mp-file]")) return;
+      const f = e.target.files?.[0];
+      e.target.value = "";
+      if (!f) return;
+      try { upload = await processLogo(f); sel = "img"; paint(); }
+      catch (err) { toast(err.message); }
+    });
+    RT_UTIL.swipeToClose(el, close, { fadeBackdrop: true });
+    return el;
+  }
+
+  // 面板开着时，键盘事件不再传给下面的交易详情（← → 会翻到别的交易，Esc 会把详情一起关掉）
+  window.addEventListener("keydown", (e) => {
+    const el = document.getElementById("mpick");
+    if (!el || el.hidden) return;
+    e.stopPropagation();
+    if (e.key === "Escape") { e.preventDefault(); close(); }
+    if (e.key === "Enter" && e.target.matches?.("[data-mp-q]")) { e.preventDefault(); clearTimeout(timer); if (query.trim()) runSearch(query); }
+  }, true);
+
+  function open(t) {
+    txn = t;
+    upload = null; query = ""; found = []; searchMsg = ""; searching = false; seq++;
+    cands = sortList(baseCandidates(t));
+    sel = currentSel(t);
+    savedSel = B.getOverride(t) ? selected() : null;
+    const el = shell();
+    el.querySelector(".mp-sub").textContent = t.merchant || t.name || "";
+    el.querySelector("[data-mp-q]").value = "";
+    paint();
+    el.querySelector(".mp-body").scrollTop = 0;
+    el.hidden = false;
+    document.documentElement.classList.add("d-lock");
+    requestAnimationFrame(() => { el.classList.add("open"); el.querySelector(".d-panel").focus({ preventScroll: true }); });
+    RT_UTIL.backOpen("mpick", close);
+
+    // 按商户名搜一次品牌库，把同名 / 相近的品牌也列进候选
+    const name = t.merchant || "";
+    if (B.enabled && B.norm(name).length >= 2) {
+      const my = seq;
+      B.search(name).then((res) => {
+        if (my !== seq || txn !== t) return;
+        for (const c of fromSearch(res, name)) addTo(cands, c);
+        sortList(cands);
+        if (!sel) sel = currentSel(t);
+        paint();
+      }).catch(() => {});
+    }
+  }
+
+  function close() {
+    const el = document.getElementById("mpick");
+    if (!el || el.hidden) return;
+    RT_UTIL.backClose("mpick");
+    el.classList.remove("open");
+    const panel = el.querySelector(".d-panel");
+    panel.style.transform = "";
+    clearTimeout(timer); seq++;
+    // 下面的交易详情还开着，背景继续锁住
+    if (document.querySelector("#txn-detail:not([hidden]), #weekly:not([hidden]), #gsearch:not([hidden])") == null) document.documentElement.classList.remove("d-lock");
+    setTimeout(() => { el.hidden = true; document.querySelector("#txn-detail .d-panel")?.focus({ preventScroll: true }); }, 220);
+  }
+
+  window.RT_MERCHANT = { open, close };
+})();

@@ -90,6 +90,21 @@
     amount, currency: "USD", category, category_detail, mcc, channel, website: null, pending,
     detail: { personal_finance_category: { primary: category, detailed: category_detail, confidence_level: "VERY_HIGH" } }, logo: null,
   }));
+  // 商户 logo 选择面板的例子：香港商场里的小店（Plaid 只给了银行描述，品牌库里有好几个同名品牌）
+  transactions.unshift({
+    id: "txhana", account_id: "sp", date: day(0), authorized_date: day(0), name: "HANA 90600 HONGKONG HKG", merchant: "Hana",
+    amount: 14.33, currency: "USD", category: "FOOD_AND_DRINK", category_detail: "FOOD_AND_DRINK_RESTAURANT", mcc: "5812",
+    channel: "in store", website: null, pending: true, logo: null,
+    detail: { original_description: "HANA 90600 HONGKONG HKG",
+      personal_finance_category: { primary: "FOOD_AND_DRINK", detailed: "FOOD_AND_DRINK_RESTAURANT", confidence_level: "LOW" },
+      counterparties: [{ name: "Hana", type: "merchant", website: null, logo_url: null, confidence_level: "LOW" }] },
+  });
+  // Plaid 认得很准的例子：交易对手可信度高，另外还有一个低可信度的付款机构
+  Object.assign(transactions.find((t) => t.merchant === "Blue Bottle Coffee").detail, {
+    counterparties: [
+      { name: "Blue Bottle Coffee", type: "merchant", website: "bluebottlecoffee.com", logo_url: null, confidence_level: "VERY_HIGH" },
+      { name: "Square", type: "payment_terminal", website: "squareup.com", logo_url: null, confidence_level: "LOW" },
+    ] });
   const data = {
     env: "production", items, transactions,
     benefits: [{ id: "b1", name: "Amex Gold 开卡消费", account_id: "gold", type: "spend", target: 6000, start: day(60), end: ahead(30), keywords: "", note: "" }],
@@ -110,6 +125,13 @@
     const body = replies[m[1]] || {};
     return new Promise((r) => setTimeout(() => r(new Response(JSON.stringify(body), { status: 200, headers: { "Content-Type": "application/json" } })), 30));
   };
+  // 直接打开某笔交易的详情（&detail=txhana），再加 &mpick=1 打开商户 logo 选择面板
+  if (q.has("detail")) {
+    addEventListener("load", () => setTimeout(() => {
+      window.RT_DETAIL?.open(q.get("detail"));
+      if (q.has("mpick")) setTimeout(() => window.RT_MERCHANT?.open(state.txns.find((t) => t.id === q.get("detail"))), 500);
+    }, 1200));
+  }
   // 打开指定标签页
   if (q.has("tab")) {
     addEventListener("load", () => setTimeout(() => document.querySelector(`.tabs [data-tab="${q.get("tab")}"]`)?.click(), 400));

@@ -61,6 +61,23 @@
     return `<iframe class="d-map" title="Google Maps" loading="lazy" allowfullscreen referrerpolicy="strict-origin-when-cross-origin" src="https://www.google.com/maps/embed/v1/${mode}?${esc(params)}"></iframe>`;
   }
 
+  // 商户 logo 现在是怎么来的（选择面板里的说法一致）
+  const SRC_ZH = {
+    table: "品牌对照表", plaid: "Plaid 识别", "plaid-site": "Plaid 提供的网站", "plaid-logo": "Plaid 提供的 logo",
+    name: "按名称自动匹配", none: "没有匹配到", manual: "你手动选择", "manual-none": "你选了不显示 logo",
+  };
+  function logoRow(m) {
+    const what = m.name || m.domain || (m.img ? (m.manual ? "上传的图片" : "Plaid logo") : "类别图标");
+    const how = SRC_ZH[m.src] + (m.conf ? ` · 可信度${CONF[m.conf] || m.conf}` : "");
+    return `<span class="mrow"><span class="mrow-txt"><b>${esc(what)}</b><small>${esc(how)}</small></span><button type="button" class="mrow-btn" data-mpick>更换</button></span>`;
+  }
+  window.dIconFail = (img) => {
+    const [next, ...rest] = (img.dataset.fallback || "").split(" ").filter(Boolean);
+    if (!next) { img.parentNode?.classList.remove("has-logo"); return img.remove(); }
+    if (rest.length) img.dataset.fallback = rest.join(" "); else delete img.dataset.fallback;
+    img.src = next;
+  };
+
   function section(title, body, extra = "", footer = "") {
     return body.trim() ? `<section class="d-sec ${extra}"><h4>${title}</h4><dl>${body}</dl>${footer}</section>` : "";
   }
@@ -72,7 +89,8 @@
     const e = state.earn.get(t.id);
     const ch = CHANNELS[t.channel];
     const title = t.merchant || t.name;
-    const brand = B.url(t) || t.logo;
+    const match = B.current(t);
+    const srcs = B.srcs(t);
     const amt = txnAmt(t);   // 港币交易主显 HK$
     const loc = d.location || {};
     const addr = [loc.address, loc.city, loc.region, loc.postal_code, loc.country].filter(Boolean).join(", ");
@@ -84,7 +102,7 @@
 
     // 头部
     const head = `<header class="d-head" style="--c:${ic.color}">
-        <div class="d-icon">${I.svg(ic.icon)}${brand ? `<img src="${esc(brand)}" alt="" referrerpolicy="strict-origin-when-cross-origin" onload="this.parentNode.classList.add('has-logo')" onerror="this.remove()">` : ""}</div>
+        <button type="button" class="d-icon" data-mpick title="更换商户 logo" aria-label="更换商户 logo">${I.svg(ic.icon)}${srcs.length ? `<img src="${esc(srcs[0])}" ${srcs.length > 1 ? `data-fallback="${esc(srcs.slice(1).join(" "))}"` : ""} alt="" referrerpolicy="strict-origin-when-cross-origin" onload="this.parentNode.classList.add('has-logo')" onerror="dIconFail(this)">` : ""}<span class="d-icon-edit" aria-hidden="true"><svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16v4Z"/></svg></span></button>
         <div class="d-title">
           <h3 id="d-title">${esc(title)}</h3>
           <div class="d-tags">
@@ -142,6 +160,7 @@
       row("Amex 参考号", d.reference ? `<code>${esc(d.reference)}</code>` : "", { mono: true }),
       row("网站", t.website ? `<a href="${esc(/^https?:/.test(t.website) ? t.website : "https://" + t.website)}" target="_blank" rel="noopener">${esc(t.website.replace(/^https?:\/\//, ""))} ↗</a>` : ""),
       row("地址", mapQ ? `${esc(mapQ)}${loc.store_number ? ` <small>门店 #${esc(loc.store_number)}</small>` : ""}<br><a href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(mapQ)}" target="_blank" rel="noopener">在地图中查看 ↗</a>` : ""),
+      row("Logo", logoRow(match)),
       row("Plaid 商户 ID", d.merchant_entity_id ? `<code>${esc(d.merchant_entity_id)}</code>` : "", { mono: true }),
     ].join(""), "d-merchant", merchantMap(addr, coordinates));
 
@@ -217,6 +236,7 @@
 
     el.addEventListener("click", (e) => {
       if (e.target.closest("[data-close]")) return close();
+      if (e.target.closest("[data-mpick]")) { const t = state.txns.find((x) => x.id === current); if (t) window.RT_MERCHANT?.open(t); return; }
       const st = e.target.closest("[data-step]");
       if (st) return step(+st.dataset.step);
       if (e.target.closest("[data-copy-raw]")) {
@@ -306,5 +326,14 @@
     if (e.key === "ArrowRight") step(1);
   }, true);
 
-  window.RT_DETAIL = { open, close };
+  // 商户 logo 改了之后重画当前这笔（翻页位置不变）
+  function refresh() {
+    const el = document.getElementById("txn-detail");
+    if (!current || !el || el.hidden) return;
+    const body = el.querySelector(".d-body"), top = body.scrollTop;
+    show(current);
+    body.scrollTop = top;
+  }
+
+  window.RT_DETAIL = { open, close, refresh };
 })();

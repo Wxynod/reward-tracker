@@ -9,7 +9,9 @@ const I = window.RT_ICONS;
 const B = window.RT_BRANDS;
 window.brandLoaded = (img) => img.parentNode.classList.add("has-logo");
 window.brandFail = (img) => {
-  if (img.dataset.fallback) { img.src = img.dataset.fallback; delete img.dataset.fallback; return; }
+  // data-fallback 里可以有好几个备用地址（空格隔开），依次试
+  const [next, ...rest] = (img.dataset.fallback || "").split(" ").filter(Boolean);
+  if (next) { if (rest.length) img.dataset.fallback = rest.join(" "); else delete img.dataset.fallback; img.src = next; return; }
   img.parentNode.classList.remove("has-logo");
   img.nextElementSibling?.remove();
   img.remove();
@@ -535,9 +537,9 @@ function txnRow(t) {
   const ic = I.info(t);
   const amt = txnAmt(t);
   // 左侧：有品牌 logo 就显示品牌 logo（右下角带类别小圆点），否则显示彩色类别图标
-  const srcs = [B.url(t), t.logo].filter(Boolean);
+  const srcs = B.srcs(t);
   const brand = srcs.length
-    ? `<img class="blogo" src="${esc(srcs[0])}" ${srcs[1] ? `data-fallback="${esc(srcs[1])}"` : ""} alt="" loading="lazy"
+    ? `<img class="blogo" src="${esc(srcs[0])}" ${srcs.length > 1 ? `data-fallback="${esc(srcs.slice(1).join(" "))}"` : ""} alt="" loading="lazy"
          referrerpolicy="strict-origin-when-cross-origin" onload="brandLoaded(this)" onerror="brandFail(this)">
        <span class="cat-dot">${I.svg(ic.icon)}</span>`
     : "";

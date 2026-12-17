@@ -123,9 +123,9 @@
       ${L(`比上周${up ? "多" : "少"} `, up ? "Up " : "Down ")}<b>${money(Math.abs(d))}</b>${pct != null && Math.abs(pct) < 1000 ? ` · ${Math.abs(pct)}%` : ""}</span>`;
   };
   const catIcon = (t, ic, size = "") => {
-    const srcs = [B.url(t), t.logo].filter(Boolean);
+    const srcs = B.srcs(t);
     const brand = srcs.length
-      ? `<img class="blogo" src="${esc(srcs[0])}" ${srcs[1] ? `data-fallback="${esc(srcs[1])}"` : ""} alt="" loading="lazy" referrerpolicy="strict-origin-when-cross-origin" onload="brandLoaded(this)" onerror="brandFail(this)"><span class="cat-dot">${I.svg(ic.icon)}</span>`
+      ? `<img class="blogo" src="${esc(srcs[0])}" ${srcs.length > 1 ? `data-fallback="${esc(srcs.slice(1).join(" "))}"` : ""} alt="" loading="lazy" referrerpolicy="strict-origin-when-cross-origin" onload="brandLoaded(this)" onerror="brandFail(this)"><span class="cat-dot">${I.svg(ic.icon)}</span>`
       : "";
     return `<div class="cat-icon ${size}" style="--c:${ic.color}">${I.svg(ic.icon)}${brand}</div>`;
   };

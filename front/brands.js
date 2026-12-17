@@ -1,9 +1,13 @@
 // Reward Tracker — 商户品牌 logo（Brandfetch Logo API）。
-// 找域名的顺序：① 下面的连锁品牌对照表 ② Plaid 返回的商户网站 ③ Brandfetch 按名称搜索
-// 按名称搜索最容易认错（例如青衣城的餐厅 Hana 被认成同名的加密项目 hana.network），所以：
-//   · Plaid 已经给了这笔交易自己的 logo 时不搜，直接用 Plaid 的
-//   · 名称完全一致的品牌只有一个时才采用；同名的有好几个（Hana 有 5 个）就当没找到
-// 图片加载顺序：Brandfetch → Plaid 自带 logo → 彩色类别图标。
+// 自动匹配的顺序：
+//   ⓪ 你在交易详情里手动指定的（merchant.js 的选择面板，按银行原始描述记住，同一家店以后都用它）
+//   ① 下面的连锁品牌对照表
+//   ② Plaid 识别出的交易对手（可信度「高 / 非常高」）的网站
+//   ③ Plaid 返回的商户网站（只来自低可信度交易对手的不算）
+//   ④ Plaid 按商户 ID 给的 logo
+//   ⑤ Brandfetch 按名称搜索：名称完全一致的品牌只有一个时才采用。同名的有好几个（Hana 有 5 个）就当没找到，
+//      免得把青衣城的餐厅 Hana 认成同名的加密项目 hana.network。
+// 都没有就显示彩色类别图标。
 
 (function () {
   const CLIENT_ID = window.RT_CONFIG?.brandfetchClientId || "";
@@ -58,21 +62,96 @@
 
   // 按名称搜索的结果只在本次打开页面期间保存（Brandfetch 要求不要长期缓存搜索结果）
   const searched = new Map(); // name → domain | null
+  const results = new Map();  // name → 原始搜索结果（选择面板里列候选用）
   const queue = [];
   let busy = false, onFound = null;
 
-  function domainFor(t) {
-    const text = `${t.merchant || ""} ${t.name || ""}`;
-    for (const [re, d] of BRANDS) if (re.test(text)) return d;
-    if (t.website) return domainOf(t.website);
-    if (t.logo) return null;   // Plaid 按商户 ID 给的 logo 比按名字猜的可靠
-    const key = norm(t.merchant);
-    if (key && searched.has(key)) return searched.get(key);
-    if (key && CLIENT_ID && !queue.includes(t.merchant)) queue.push(t.merchant);
-    return null;
+  const HIGH = new Set(["VERY_HIGH", "HIGH"]);
+  const merchantCps = (t) => (t.detail?.counterparties || []).filter((c) => c && c.type !== "financial_institution" && c.type !== "payment_app" && c.type !== "payment_terminal");
+
+  // ---------------------------------------------------------------- 手动指定（按银行原始描述记住）
+  // 记录格式：{ d: "domain" } 用这个网站的 logo / { img: "data:…" } 上传的图片 / { none: 1 } 不显示 logo
+  // 额外带 name（品牌名，显示用）和 at（时间）。云端在 rewards.merchants，本机 localStorage 再存一份：
+  // Worker 还没更新、不认识 merchants 时，本机这份照样能用。
+  const LS = "rt_merchants";
+  let local = {};
+  try { local = JSON.parse(localStorage.getItem(LS) || "{}") || {}; } catch { local = {}; }
+  // 「HANA 90600 HONGKONG HKG」→「hanahongkonghkg」：去掉门店号等数字，同一家店 pending / 入账、换个日期都对得上
+  function keyOf(t) {
+    const raw = t.detail?.original_description || t.name || t.merchant || "";
+    const k = String(raw).toLowerCase().replace(/[0-9]+/g, "").replace(/[^a-z\u3400-\u9fff]/g, "");
+    return k || norm(t.merchant);
+  }
+  function getOverride(t) {
+    const k = keyOf(t);
+    if (!k) return null;
+    const cloud = (typeof state !== "undefined" ? state : null)?.rewards?.merchants;   // app.js 的全局 state
+    if (cloud && Object.prototype.hasOwnProperty.call(cloud, k)) return cloud[k];
+    return local[k] || null;
+  }
+  function setLocal(k, v) {
+    if (v) local[k] = v; else delete local[k];
+    try { localStorage.setItem(LS, JSON.stringify(local)); } catch { /* 存满了也不影响云端 */ }
   }
 
-  // 依次搜索没有域名的商户（每次最多 5 个结果，只要名称完全一致的）
+  // ---------------------------------------------------------------- 自动匹配
+  // 返回 { domain?, img?, src, conf?, name? }：src = table / plaid / plaid-site / plaid-logo / name / none
+  function autoMatch(t, { queueSearch = true } = {}) {
+    const text = `${t.merchant || ""} ${t.name || ""}`;
+    for (const [re, d] of BRANDS) if (re.test(text)) return { domain: d, src: "table" };
+    const cps = merchantCps(t);
+    const sure = cps.find((c) => c.website && HIGH.has(c.confidence_level));
+    if (sure) return { domain: domainOf(sure.website), src: "plaid", conf: sure.confidence_level, name: sure.name };
+    if (t.website) {
+      const dom = domainOf(t.website);
+      // 网站只来自一个低可信度的交易对手：不自动用，放进候选里让你自己选
+      const onlyWeak = cps.some((c) => c.website && domainOf(c.website) === dom && !HIGH.has(c.confidence_level) && c.confidence_level !== "MEDIUM");
+      if (dom && !onlyWeak) return { domain: dom, src: "plaid-site" };
+    }
+    const sureLogo = cps.find((c) => c.logo_url && HIGH.has(c.confidence_level));
+    if (sureLogo) return { img: sureLogo.logo_url, src: "plaid-logo", conf: sureLogo.confidence_level, name: sureLogo.name };
+    if (t.logo) return { img: t.logo, src: "plaid-logo" };
+    const key = norm(t.merchant);
+    if (key && searched.has(key)) return searched.get(key) ? { domain: searched.get(key), src: "name" } : { src: "none" };
+    if (queueSearch && key && CLIENT_ID && !queue.includes(t.merchant)) queue.push(t.merchant);
+    return { src: "none" };
+  }
+
+  // 现在用的是哪个：手动指定优先，其次自动匹配
+  function current(t) {
+    const o = getOverride(t);
+    if (o) {
+      if (o.none) return { src: "manual-none", manual: true };
+      if (o.img) return { img: o.img, src: "manual", manual: true, name: o.name };
+      if (o.d) return { domain: o.d, src: "manual", manual: true, name: o.name };
+    }
+    return autoMatch(t);
+  }
+
+  // 图片地址（按顺序试，前一个加载失败就换下一个）
+  function srcsOf(m, t) {
+    if (!m || m.src === "manual-none" || m.src === "none") return m?.src === "none" && t?.logo ? [t.logo] : [];
+    const list = [];
+    if (m.img) list.push(m.img);
+    if (m.domain) {
+      list.push(logoUrl(m.domain));
+      if (m.manual) list.push(`https://www.google.com/s2/favicons?domain=${encodeURIComponent(m.domain)}&sz=128`);
+    }
+    if (!m.manual && t?.logo && !list.includes(t.logo)) list.push(t.logo);
+    return list.filter(Boolean);
+  }
+
+  // 依次搜索没有域名的商户（只有一个品牌名称完全一致时才采用）
+  async function search(name) {
+    const key = norm(name) || String(name).trim().toLowerCase();
+    if (results.has(key)) return results.get(key);
+    const r = await fetch(`https://api.brandfetch.io/v2/search/${encodeURIComponent(name)}?c=${encodeURIComponent(CLIENT_ID)}`);
+    if (r.status === 429) { const e = new Error("rate"); e.rate = true; throw e; }
+    const list = r.ok ? await r.json() : [];
+    const clean = Array.isArray(list) ? list.filter((b) => b && b.domain).map((b) => ({ name: String(b.name || b.domain), domain: String(b.domain).toLowerCase(), verified: !!b.verified, quality: +b.qualityScore || 0 })) : [];
+    results.set(key, clean);
+    return clean;
+  }
   async function drain() {
     if (busy || !queue.length) return;
     busy = true;
@@ -82,12 +161,12 @@
       const key = norm(name);
       if (searched.has(key)) continue;
       try {
-        const r = await fetch(`https://api.brandfetch.io/v2/search/${encodeURIComponent(name)}?c=${encodeURIComponent(CLIENT_ID)}`);
-        if (r.status === 429) { queue.unshift(name); break; }
-        const list = r.ok ? await r.json() : [];
-        searched.set(key, pickByName(list, key));
+        searched.set(key, pickByName(await search(name), key));
         if (searched.get(key)) found = true;
-      } catch { searched.set(key, null); }
+      } catch (e) {
+        if (e.rate) { queue.unshift(name); break; }
+        searched.set(key, null);
+      }
       await new Promise((res) => setTimeout(res, 400));
     }
     busy = false;
@@ -108,9 +187,14 @@
 
   window.RT_BRANDS = {
     enabled: !!CLIENT_ID,
-    url: (t) => logoUrl(domainFor(t)),
+    // 列表 / 详情用：按顺序试的图片地址
+    srcs: (t) => srcsOf(current(t), t),
+    url: (t) => srcsOf(current(t), t)[0] || null,
     domainUrl: (domain, size = 128) => logoUrl(domain, size),
     searchPending: (cb) => { onFound = cb; drain(); },
+    // 选择面板（merchant.js）用
+    current, autoMatch, keyOf, getOverride, setLocal, search, domainOf, merchantCps, norm,
+    candidateSrcs: (m) => srcsOf({ ...m, manual: true }),
     _pickByName: (list, name) => pickByName(list, norm(name)),   // 测试用
   };
 })();
