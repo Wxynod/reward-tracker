@@ -255,6 +255,7 @@ async function ingest(data) {
   state.trackers = data.trackers || {};
   state.fetchMeta = data.fetch_meta || {};
   state.rewards = { ...EMPTY_REWARDS(), ...(data.rewards || {}) };
+  rwSaved = null; rwGood = state.rewards;   // 刚从云端拿到新的一份：下次保存时拿它比对
   state.accounts = {};
   state.items = data.items.map(it => {
     const accounts = it.accounts.map(a => normAccount(window.RT_APPLE?.is(a) ? RT_APPLE.withTerms(a) : a, it));
@@ -1178,14 +1179,43 @@ function renderSettings() {
   if (il && window.RT_IGNORE) il.innerHTML = RT_IGNORE.settingsList();
 }
 
+// 写积分设置：免费版 Cloudflare KV 每天只能写 1,000 次，所以
+// ① 内容和上次存好的一样就不发；② 前一次还在路上时，后面连着的几次合并成一次，只发最新那份。
+const rwPack = (r) => JSON.stringify(window.RT_BRANDS?.pack ? RT_BRANDS.pack(r) : r);
+let rwSaved = null, rwBusy = false, rwNext = null;
+let rwGood = null;   // 云端确定存好了的那份（state.rewards 对象）；保存失败时退回到它
+function putRewards(text) {
+  return new Promise((res, rej) => {
+    if (rwNext) { rwNext.text = text; rwNext.waiters.push({ res, rej }); }
+    else rwNext = { text, waiters: [{ res, rej }] };
+    if (!rwBusy) rwDrain();
+  });
+}
+async function rwDrain() {
+  rwBusy = true;
+  await new Promise((r) => setTimeout(r, 250));   // 稍等一下，连点几次只写一次
+  while (rwNext) {
+    const { text, waiters } = rwNext; rwNext = null;
+    try {
+      if (text !== rwSaved) { await api("/api/rewards", { method: "PUT", body: { rewards: JSON.parse(text) } }); rwSaved = text; }
+      waiters.forEach((w) => w.res());
+    } catch (e) { waiters.forEach((w) => w.rej(e)); }
+  }
+  rwBusy = false;
+}
+
 async function saveRewards(next, okMsg) {
   const prev = state.rewards;
+  if (rwSaved === null && prev) rwSaved = rwPack(prev);   // 页面载入时的那份就是云端现有的
   state.rewards = next; render();
-  try { await api("/api/rewards", { method: "PUT", body: { rewards: window.RT_BRANDS?.pack ? RT_BRANDS.pack(next) : next } }); if (okMsg) toast(okMsg); return true; }
+  try { await putRewards(rwPack(next)); rwGood = next; if (okMsg) toast(okMsg); return true; }
   catch (e) {
-    state.rewards = prev; render();
+    state.rewards = rwGood || prev; render();
     // 旧版 Worker 把商户 logo 图片和积分设置放在一起，有 200KB 上限；新版分开存
-    toast(/rewards too large/.test(e.message) ? RT_UTIL.L("云端存不下更多 logo 图片了：部署新版 Worker 后图片会分开存", "No room for more logo images: deploy the new Worker so images are stored separately") : e.message);
+    // Cloudflare 免费版 KV 每天 1,000 次写入，用完后到 UTC 零点（香港时间早上 8 点）才恢复
+    toast(/rewards too large/.test(e.message) ? RT_UTIL.L("云端存不下更多 logo 图片了：部署新版 Worker 后图片会分开存", "No room for more logo images: deploy the new Worker so images are stored separately")
+      : /limit exceeded|too many requests|\b429\b/i.test(e.message) ? RT_UTIL.L("Cloudflare 今天的免费写入次数用完了，香港时间早上 8 点后再保存", "Cloudflare's free daily write quota is used up. Try again after 00:00 UTC.")
+      : e.message);
     return false;
   }
 }

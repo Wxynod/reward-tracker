@@ -3047,6 +3047,29 @@ html[data-theme="dark"] .mp-thumb img { filter: brightness(.94); }
 .mp-foot .mp-save { margin-left: auto; min-width: 120px; }
 .mp-foot .mp-save:disabled { cursor: default; opacity: .45; }
 
+/* 选好图片后的裁切框：盖在选择面板上面 */
+.mp-crop {
+  position: absolute; inset: 0; z-index: 3; display: flex; flex-direction: column;
+  background: var(--paper); opacity: 0; transition: opacity .18s ease;
+}
+.mp-crop.open { opacity: 1; }
+.mp-crop-main { flex: 1; min-height: 0; overflow: auto; padding: 10px 20px 12px; display: flex; flex-direction: column; align-items: center; }
+.mp-crop-stage {
+  position: relative; width: min(280px, 72vw, 46vh); aspect-ratio: 1; border-radius: 18px; overflow: hidden;
+  touch-action: none; cursor: grab; user-select: none; -webkit-user-select: none;
+  box-shadow: inset 0 0 0 1px var(--line); background: #fff;
+}
+.mp-crop-stage:active { cursor: grabbing; }
+.mp-crop-stage canvas { display: block; width: 100%; height: 100%; }
+/* 圆角框示意 logo 在列表里显示的样子（四角会被裁成圆角） */
+.mp-crop-ring {
+  position: absolute; inset: 0; border-radius: 27%; pointer-events: none;
+  box-shadow: 0 0 0 999px rgb(0 0 0 / .28), inset 0 0 0 1.5px rgb(255 255 255 / .9);
+}
+.mp-crop-zoom { display: flex; align-items: center; gap: 10px; width: min(280px, 72vw); margin-top: 16px; color: var(--muted); font-size: 12px; }
+.mp-crop-zoom input { flex: 1; accent-color: var(--seal); }
+.mp-crop .mp-hint { text-align: center; max-width: 300px; }
+
 @media (max-width: 640px) {
   #mpick { place-items: end stretch; }
   #mpick .d-panel.mp-panel {

@@ -8,7 +8,7 @@
 // wrangler.toml 的 run_worker_first 让这些请求先经过 serveFont，凭 GET /api/font-key 发的字体令牌（?k=）才给。
 
 import { pushRoutes, sendWeekly } from "./push.js";
-import { getJSON, putJSON, httpError, enc, b64url, unb64url, dateOrNull, shiftDay } from "./util.js";
+import { getJSON, putJSON, putJSONIfChanged, httpError, enc, b64url, unb64url, dateOrNull, shiftDay } from "./util.js";
 import { saveMerchants, loadMerchants } from "./merchants.js";
 
 const PLAID_HOSTS = {
@@ -209,9 +209,12 @@ const ROUTES = {
     };
     if (JSON.stringify(clean).length > 200_000) throw httpError(413, "rewards too large");
     // 用户自己选的商户 logo（按银行描述记）单独存，图片分片存，见 merchants.js
-    const prev = await getJSON(env, "rewards", null);
+    const prevText = await env.DB.get("rewards");
+    let prev = null;
+    try { prev = prevText ? JSON.parse(prevText) : null; } catch { prev = null; }
     await saveMerchants(env, r.merchants, prev?.merchants);
-    await putJSON(env, "rewards", clean);   // 不再带 merchants：旧版留在 rewards 里的那份这时一起去掉
+    // 不再带 merchants：旧版留在 rewards 里的那份这时一起去掉（只迁移这一次，之后内容没变就不写）
+    await putJSONIfChanged(env, "rewards", clean, prevText);
     return { ok: true };
   },
 
@@ -336,7 +339,9 @@ async function syncItem(env, itemId, { full = false } = {}) {
 
   // 全量重拉也不清空旧数据：只用 Plaid 返回的新增 / 修改覆盖、按 removed 删除。
   // （Apple Card 这类经 FinanceKit 的连接，Plaid 不一定能重新返回全部历史，清空会把交易弄丢）
-  const store = await getJSON(env, `txns:${itemId}`, {});
+  const storeText = await env.DB.get(`txns:${itemId}`);
+  let store = {};
+  try { store = (storeText && JSON.parse(storeText)) || {}; } catch { store = {}; }
   for (const t of [...result.added, ...result.modified]) store[t.transaction_id] = slimTxn(t);
   for (const r of result.removed) delete store[r.transaction_id];
 
@@ -356,10 +361,11 @@ async function syncItem(env, itemId, { full = false } = {}) {
   item.cursor = result.cursor;
   item.last_synced = new Date().toISOString();
   item.error = null;
+  // 交易、账户、负债内容没变就不写（免费版 KV 每天只有 1,000 次写入）；item 带同步时间，每次都写
   await Promise.all([
-    liab ? putJSON(env, `liab:${itemId}`, liab) : null,
-    putJSON(env, `txns:${itemId}`, store),
-    accounts ? putJSON(env, `accounts:${itemId}`, accounts.map(slimAccount)) : null,
+    liab ? putJSONIfChanged(env, `liab:${itemId}`, liab) : null,
+    putJSONIfChanged(env, `txns:${itemId}`, store, storeText),
+    accounts ? putJSONIfChanged(env, `accounts:${itemId}`, accounts.map(slimAccount)) : null,
     putJSON(env, `item:${itemId}`, item),
   ]);
 }

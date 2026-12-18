@@ -7,8 +7,9 @@
 // 同一张图只存一份（ref = 图片内容的 SHA-256 前 20 位），没有记录再用到的图片会在保存时清掉。
 // 读的时候只读用得到的分片（最多 16 次 KV 读取），拼回 { img, ref } 交给前端，前端用法不变。
 // 前端保存时，已经有 ref 的记录可以只传 ref 不传图片，省流量。
+// 写入只写真正变了的 key：免费版 KV 每天只有 1,000 次写入，内容一样的分片、索引都不重写。
 
-import { getJSON, putJSON, httpError } from "./util.js";
+import { getJSON, httpError } from "./util.js";
 
 const INDEX = "merchants";
 const SHARD = (c) => `mlogo:${c}`;
@@ -49,7 +50,9 @@ const refsIn = (recs) => new Set(Object.values(recs || {}).map((r) => r.ref).fil
 // 整体替换：input 就是前端现在的全部记录（和 rewards 一样整份写回）
 export async function saveMerchants(env, input, legacy = null) {
   const recs = cleanMerchants(input);
-  const old = await getJSON(env, INDEX, null);
+  const oldText = await env.DB.get(INDEX);
+  let old = null;
+  try { old = oldText ? JSON.parse(oldText) : null; } catch { old = null; }
   const oldRefs = refsIn(old?.recs);
 
   // 先把新图片算出哈希，记录里只留 ref
@@ -68,8 +71,11 @@ export async function saveMerchants(env, input, legacy = null) {
   for (const r of add.keys()) touch.add(shardOf(r));
   for (const r of oldRefs) if (!newRefs.has(r)) touch.add(shardOf(r));
   for (const r of newRefs) if (!add.has(r)) touch.add(shardOf(r));
-  const shards = {};
-  await Promise.all([...touch].map(async (c) => { shards[c] = (await getJSON(env, SHARD(c), null)) || {}; }));
+  const shards = {}, before = {};             // before：读到的原文，用来判断写不写
+  await Promise.all([...touch].map(async (c) => {
+    before[c] = await env.DB.get(SHARD(c));
+    try { shards[c] = (before[c] && JSON.parse(before[c])) || {}; } catch { shards[c] = {}; }
+  }));
 
   // 旧版把图片直接存在 rewards 里：只传 ref 的记录在分片里找不到时，从旧数据里补
   const legacyImg = new Map();
@@ -91,17 +97,26 @@ export async function saveMerchants(env, input, legacy = null) {
   const keep = refsIn(recs);
   for (const c of touch) for (const ref of Object.keys(shards[c])) if (!keep.has(ref)) delete shards[c][ref];
 
-  const index = { v: 2, recs };
-  if (JSON.stringify(index).length > MAX_INDEX) throw httpError(413, "商户 logo 记录太多了");
+  // 字段顺序固定，内容一样时文本也一样，才能判断出「没变，不用写」
+  const ORDER = ["none", "d", "img", "ref", "name", "at"];
+  for (const k of Object.keys(recs)) {
+    const r = recs[k], o = {};
+    for (const f of ORDER) if (r[f] !== undefined) o[f] = r[f];
+    recs[k] = o;
+  }
+  const indexText = JSON.stringify({ v: 2, recs });
+  if (indexText.length > MAX_INDEX) throw httpError(413, "商户 logo 记录太多了");
   const writes = [];
   for (const c of touch) {
+    const empty = !Object.keys(shards[c]).length;
     const body = JSON.stringify(shards[c]);
     if (body.length > MAX_SHARD) throw httpError(413, "商户 logo 图片存储已满");
-    writes.push(Object.keys(shards[c]).length ? env.DB.put(SHARD(c), body) : env.DB.delete(SHARD(c)));
+    if (empty) { if (before[c] != null) writes.push(env.DB.delete(SHARD(c))); }
+    else if (body !== before[c]) writes.push(env.DB.put(SHARD(c), body));
   }
   // 先写图片再写索引：中途失败时索引不会指向不存在的图
   await Promise.all(writes);
-  await putJSON(env, INDEX, index);
+  if (indexText !== oldText) await env.DB.put(INDEX, indexText);
   return recs;
 }
 

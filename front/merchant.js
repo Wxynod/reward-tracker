@@ -259,23 +259,134 @@
     paint();
   }
 
-  // ---------------------------------------------------------------- 上传：裁成正方形，压成 128px JPEG（白底，透明 PNG 也不会变黑）
-  function processLogo(file) {   // file 也可以是剪贴板里的 Blob
+  // ---------------------------------------------------------------- 上传 / 粘贴：先在浏览器里裁切，再压成 128px WebP（白底，透明 PNG 也不会变黑）
+  // 选好图后弹出裁切框：拖动选位置，滑块 / 滚轮 / 双指缩放；可以缩到整张图放进框里（旁边补白）。
+  // 只有裁好的 128px 小图会存到云端，原图不上传。取消时返回 null。
+  const OUT = 128;
+  function decode(file) {
     return new Promise((resolve, reject) => {
       const img = new Image();
-      img.onload = () => {
-        const S = 128, w = img.naturalWidth, h = img.naturalHeight, side = Math.min(w, h);
-        const c = document.createElement("canvas"); c.width = S; c.height = S;
-        const g = c.getContext("2d");
-        g.fillStyle = "#fff"; g.fillRect(0, 0, S, S);
-        g.drawImage(img, (w - side) / 2, (h - side) / 2, side, side, 0, 0, S, S);
-        URL.revokeObjectURL(img.src);
-        // 优先 WebP（同样清晰度比 JPEG 小三到五成），浏览器不支持时退回 JPEG
-        const webp = c.toDataURL("image/webp", 0.82);
-        resolve(webp.startsWith("data:image/webp") ? webp : c.toDataURL("image/jpeg", 0.82));
-      };
-      img.onerror = () => reject(new Error(L("读不了这张图片", "Couldn't read that image")));
+      img.onload = () => resolve(img);
+      img.onerror = () => { URL.revokeObjectURL(img.src); reject(new Error(L("读不了这张图片", "Couldn't read that image"))); };
       img.src = URL.createObjectURL(file);
+    });
+  }
+  function drawLogo(img, g, W, v) {   // v = { s: 缩放（原图像素 → 画布像素）, x, y: 图片中心相对画布中心的偏移 }
+    g.fillStyle = "#fff"; g.fillRect(0, 0, W, W);
+    const w = img.naturalWidth * v.s, h = img.naturalHeight * v.s;
+    g.imageSmoothingQuality = "high";
+    g.drawImage(img, W / 2 + v.x - w / 2, W / 2 + v.y - h / 2, w, h);
+  }
+  function exportLogo(img, v, W) {
+    const c = document.createElement("canvas"); c.width = OUT; c.height = OUT;
+    const k = OUT / W;
+    drawLogo(img, c.getContext("2d"), OUT, { s: v.s * k, x: v.x * k, y: v.y * k });
+    // 优先 WebP（同样清晰度比 JPEG 小三到五成），浏览器不支持时退回 JPEG
+    const webp = c.toDataURL("image/webp", 0.82);
+    return webp.startsWith("data:image/webp") ? webp : c.toDataURL("image/jpeg", 0.82);
+  }
+  let cropDone = null;   // 裁切框开着时：关掉它的函数（Esc / 关面板时用）
+  async function processLogo(file) {   // file 也可以是剪贴板里的 Blob
+    const img = await decode(file);
+    const panel = document.querySelector("#mpick .mp-panel");
+    if (!panel) { URL.revokeObjectURL(img.src); return null; }
+    const W = 480;                                   // 画布像素（显示时按 CSS 缩小，高分屏也清楚）
+    const iw = img.naturalWidth, ih = img.naturalHeight;
+    const cover = W / Math.min(iw, ih), contain = W / Math.max(iw, ih);
+    // 接近正方形的图默认铺满；很宽或很高的（比如横排的文字 logo）默认整张放进去
+    const wide = Math.max(iw, ih) / Math.min(iw, ih) > 1.25;
+    const v = { s: wide ? contain : cover, x: 0, y: 0 };
+    const minS = contain, maxS = cover * 4;
+    const clamp = () => {
+      v.s = Math.min(maxS, Math.max(minS, v.s));
+      for (const [a, len] of [["x", iw], ["y", ih]]) {
+        const lim = Math.abs(len * v.s - W) / 2;   // 图比框大：边不能露进来；图比框小：图不能出框
+        v[a] = Math.min(lim, Math.max(-lim, v[a]));
+      }
+    };
+    const box = document.createElement("div");
+    box.className = "mp-crop";
+    box.setAttribute("role", "dialog");
+    box.setAttribute("aria-label", L("裁切 logo", "Crop logo"));
+    box.innerHTML = `<header class="mp-head"><div><h3>${L("调整 logo 范围", "Adjust the logo")}</h3>
+        <p class="mp-sub">${L("拖动图片选位置，用滑块放大缩小", "Drag to move, use the slider to zoom")}</p></div></header>
+      <div class="mp-crop-main">
+        <div class="mp-crop-stage" data-noswipe><canvas width="${W}" height="${W}"></canvas><span class="mp-crop-ring" aria-hidden="true"></span></div>
+        <label class="mp-crop-zoom"><span>${L("缩小", "Out")}</span>
+          <input type="range" min="0" max="1000" step="1" aria-label="${L("缩放", "Zoom")}" data-crop-zoom><span>${L("放大", "In")}</span></label>
+        <p class="mp-hint">${L(`只会保存裁好的 ${OUT}px 小图，原图不上传。`, `Only the cropped ${OUT}px image is saved; the original isn't uploaded.`)}</p>
+      </div>
+      <footer class="mp-foot"><button type="button" class="btn ghost" data-crop-cancel>${L("取消", "Cancel")}</button>
+        <button type="button" class="btn primary mp-save" data-crop-ok>${L("用这个范围", "Use this crop")}</button></footer>`;
+    panel.appendChild(box);
+    const cv = box.querySelector("canvas"), g = cv.getContext("2d"), zoom = box.querySelector("[data-crop-zoom]");
+    // 滑块按对数走，放大缩小手感均匀
+    const toSlider = () => { zoom.value = String(Math.round(1000 * Math.log(v.s / minS) / Math.log(maxS / minS))); };
+    const draw = () => { clamp(); drawLogo(img, g, W, v); };
+    const zoomTo = (s, cx = 0, cy = 0) => {          // cx, cy：以画布上这一点为中心缩放
+      const r = Math.min(maxS, Math.max(minS, s)) / v.s;
+      v.x = cx - (cx - v.x) * r; v.y = cy - (cy - v.y) * r; v.s *= r;
+      draw(); toSlider();
+    };
+    draw(); toSlider();
+    zoom.addEventListener("input", () => { zoomTo(minS * Math.pow(maxS / minS, zoom.value / 1000)); });
+
+    const scale = () => W / cv.getBoundingClientRect().width;   // 屏幕像素 → 画布像素
+    const at = (e) => { const r = cv.getBoundingClientRect(), k = scale(); return [(e.clientX - r.left) * k - W / 2, (e.clientY - r.top) * k - W / 2]; };
+    const pts = new Map();
+    let pinch = null;
+    const stage = box.querySelector(".mp-crop-stage");
+    stage.addEventListener("touchstart", (e) => e.stopPropagation(), { passive: true });   // 不触发面板的下滑关闭
+    stage.addEventListener("pointerdown", (e) => {
+      stage.setPointerCapture(e.pointerId);
+      pts.set(e.pointerId, [e.clientX, e.clientY]);
+      if (pts.size === 2) {
+        const [a, b] = [...pts.values()];
+        pinch = { d: Math.hypot(a[0] - b[0], a[1] - b[1]), s: v.s };
+      }
+    });
+    stage.addEventListener("pointermove", (e) => {
+      const p = pts.get(e.pointerId);
+      if (!p) return;
+      if (pts.size >= 2 && pinch) {
+        pts.set(e.pointerId, [e.clientX, e.clientY]);
+        const [a, b] = [...pts.values()];
+        const mid = at({ clientX: (a[0] + b[0]) / 2, clientY: (a[1] + b[1]) / 2 });
+        zoomTo(pinch.s * Math.hypot(a[0] - b[0], a[1] - b[1]) / pinch.d, mid[0], mid[1]);
+        return;
+      }
+      const k = scale();
+      v.x += (e.clientX - p[0]) * k; v.y += (e.clientY - p[1]) * k;
+      pts.set(e.pointerId, [e.clientX, e.clientY]);
+      draw();
+    });
+    const up = (e) => { pts.delete(e.pointerId); if (pts.size < 2) pinch = null; };
+    stage.addEventListener("pointerup", up);
+    stage.addEventListener("pointercancel", up);
+    stage.addEventListener("wheel", (e) => {
+      e.preventDefault();
+      const [cx, cy] = at(e);
+      zoomTo(v.s * Math.exp(-e.deltaY / 400), cx, cy);
+    }, { passive: false });
+
+    requestAnimationFrame(() => box.classList.add("open"));
+    box.querySelector("[data-crop-ok]").focus({ preventScroll: true });
+    return new Promise((resolve) => {
+      const finish = (ok) => {
+        if (!cropDone) return;
+        cropDone = null;
+        const out = ok ? exportLogo(img, v, W) : null;
+        URL.revokeObjectURL(img.src);
+        box.remove();
+        panel.focus({ preventScroll: true });
+        resolve(out);
+      };
+      cropDone = finish;
+      box.addEventListener("click", (e) => {
+        e.stopPropagation();   // 不让面板的点击处理当成选项
+        if (e.target.closest("[data-crop-ok]")) finish(true);
+        else if (e.target.closest("[data-crop-cancel]")) finish(false);
+      });
     });
   }
 
@@ -288,7 +399,7 @@
   }
   async function usePasted(blob) {
     pasting = true; pasteNote = ""; paint();
-    try { pasted = await processLogo(blob); sel = "paste"; }
+    try { const out = await processLogo(blob); if (out) { pasted = out; sel = "paste"; } }
     catch (err) { pasteNote = err.message; }
     pasting = false; paint();
   }
@@ -323,7 +434,7 @@
   // 面板开着时按 ⌘V / Ctrl+V：剪贴板里是图片就用它；是文字就照常粘进搜索框
   window.addEventListener("paste", (e) => {
     const el = document.getElementById("mpick");
-    if (!el || el.hidden) return;
+    if (!el || el.hidden || cropDone) return;
     const file = [...(e.clipboardData?.items || [])].find((i) => i.kind === "file" && i.type.startsWith("image/"))?.getAsFile();
     if (!file) return;
     e.preventDefault();
@@ -394,7 +505,7 @@
       const f = e.target.files?.[0];
       e.target.value = "";
       if (!f) return;
-      try { upload = await processLogo(f); sel = "img"; paint(); }
+      try { const out = await processLogo(f); if (out) { upload = out; sel = "img"; } paint(); }
       catch (err) { toast(err.message); }
     });
     RT_UTIL.swipeToClose(el, close, { fadeBackdrop: true });
@@ -406,6 +517,11 @@
     const el = document.getElementById("mpick");
     if (!el || el.hidden) return;
     e.stopPropagation();
+    if (cropDone) {   // 裁切框开着：Esc 只关裁切框，Enter 确认
+      if (e.key === "Escape") { e.preventDefault(); cropDone(false); }
+      else if (e.key === "Enter" && !e.target.matches?.("button")) { e.preventDefault(); cropDone(true); }
+      return;
+    }
     if (e.key === "Escape") { e.preventDefault(); close(); }
     if (e.key === "Enter" && e.target.matches?.("[data-mp-q]")) { e.preventDefault(); clearTimeout(timer); if (query.trim()) runSearch(query); }
   }, true);
@@ -444,6 +560,7 @@
   function close() {
     const el = document.getElementById("mpick");
     if (!el || el.hidden) return;
+    cropDone?.(false);
     RT_UTIL.backClose("mpick");
     el.classList.remove("open");
     const panel = el.querySelector(".d-panel");
