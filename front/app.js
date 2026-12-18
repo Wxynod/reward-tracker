@@ -1181,8 +1181,13 @@ function renderSettings() {
 async function saveRewards(next, okMsg) {
   const prev = state.rewards;
   state.rewards = next; render();
-  try { await api("/api/rewards", { method: "PUT", body: { rewards: next } }); if (okMsg) toast(okMsg); return true; }
-  catch (e) { state.rewards = prev; render(); toast(e.message); return false; }
+  try { await api("/api/rewards", { method: "PUT", body: { rewards: window.RT_BRANDS?.pack ? RT_BRANDS.pack(next) : next } }); if (okMsg) toast(okMsg); return true; }
+  catch (e) {
+    state.rewards = prev; render();
+    // 旧版 Worker 把商户 logo 图片和积分设置放在一起，有 200KB 上限；新版分开存
+    toast(/rewards too large/.test(e.message) ? RT_UTIL.L("云端存不下更多 logo 图片了：部署新版 Worker 后图片会分开存", "No room for more logo images: deploy the new Worker so images are stored separately") : e.message);
+    return false;
+  }
 }
 
 function setEditing(on) {

@@ -94,6 +94,16 @@
     const cloud = (typeof state !== "undefined" ? state : null)?.rewards?.merchants || {};
     return { ...local, ...cloud };
   }
+  // 存回云端前：新版 Worker 读出来的图片带 ref（图片在云端分片里），只传 ref 不再整张图传回去
+  function pack(rewards) {
+    const m = rewards?.merchants;
+    if (!m || !Object.values(m).some((v) => v?.ref && v.img)) return rewards;
+    const out = {};
+    for (const [k, v] of Object.entries(m)) {
+      if (v?.ref && v.img) { const { img, ...rest } = v; out[k] = rest; } else out[k] = v;
+    }
+    return { ...rewards, merchants: out };
+  }
   function setLocal(k, v) {
     if (v) local[k] = v; else delete local[k];
     try { localStorage.setItem(LS, JSON.stringify(local)); } catch { /* 存满了也不影响云端 */ }
@@ -198,7 +208,7 @@
     domainUrl: (domain, size = 128) => logoUrl(domain, size),
     searchPending: (cb) => { onFound = cb; drain(); },
     // 选择面板（merchant.js）用
-    current, autoMatch, keyOf, getOverride, setLocal, saved, search, domainOf, merchantCps, norm,
+    current, autoMatch, keyOf, getOverride, setLocal, saved, pack, search, domainOf, merchantCps, norm,
     candidateSrcs: (m) => srcsOf({ ...m, manual: true }),
     _pickByName: (list, name) => pickByName(list, norm(name)),   // 测试用
   };

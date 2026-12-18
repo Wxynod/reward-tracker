@@ -270,7 +270,9 @@
         g.fillStyle = "#fff"; g.fillRect(0, 0, S, S);
         g.drawImage(img, (w - side) / 2, (h - side) / 2, side, side, 0, 0, S, S);
         URL.revokeObjectURL(img.src);
-        resolve(c.toDataURL("image/jpeg", 0.86));
+        // 优先 WebP（同样清晰度比 JPEG 小三到五成），浏览器不支持时退回 JPEG
+        const webp = c.toDataURL("image/webp", 0.82);
+        resolve(webp.startsWith("data:image/webp") ? webp : c.toDataURL("image/jpeg", 0.82));
       };
       img.onerror = () => reject(new Error(L("读不了这张图片", "Couldn't read that image")));
       img.src = URL.createObjectURL(file);

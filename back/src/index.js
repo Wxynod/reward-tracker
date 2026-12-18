@@ -9,6 +9,7 @@
 
 import { pushRoutes, sendWeekly } from "./push.js";
 import { getJSON, putJSON, httpError, enc, b64url, unb64url, dateOrNull, shiftDay } from "./util.js";
+import { saveMerchants, loadMerchants } from "./merchants.js";
 
 const PLAID_HOSTS = {
   sandbox: "https://sandbox.plaid.com",
@@ -205,10 +206,12 @@ const ROUTES = {
       closing: obj(r.closing),      // 每张卡的账单日（1–31）
       cardface: obj(r.cardface),    // 每张卡选的卡面样式
       ignore: cleanIgnore(r.ignore), // 「不计入分析」：单笔交易 id / 同名交易（可带日期范围）
-      merchants: cleanMerchants(r.merchants), // 用户自己选的商户 logo（按银行描述记）
     };
     if (JSON.stringify(clean).length > 200_000) throw httpError(413, "rewards too large");
-    await putJSON(env, "rewards", clean);
+    // 用户自己选的商户 logo（按银行描述记）单独存，图片分片存，见 merchants.js
+    const prev = await getJSON(env, "rewards", null);
+    await saveMerchants(env, r.merchants, prev?.merchants);
+    await putJSON(env, "rewards", clean);   // 不再带 merchants：旧版留在 rewards 里的那份这时一起去掉
     return { ok: true };
   },
 
@@ -441,6 +444,7 @@ async function loadAll(env) {
     getJSON(env, "tracker:amex_hk", null),
     getJSON(env, FETCH_META, {}),
   ]);
+  rewards.merchants = await loadMerchants(env, rewards.merchants);
   return { env: env.PLAID_ENV || "sandbox", items, transactions, benefits, rewards, trackers: { amex_hk: amexHk }, fetch_meta: fetchMeta,
     fx: { usd_hkd: await hkdRatesForData(env) } };
 }
@@ -510,22 +514,6 @@ async function hkdRatesForData(env) {
 // 「不计入分析」规则：ids = { 交易 id: true }；names = [{ name, label, from, to }]，from/to 为 YYYY-MM-DD 或都为 null（全部同名）
 // 商户 logo 手动选择：{ 描述键: { d: 域名 } | { img: 图片 } | { none: 1 }, name, at }
 // 图片只收 https 地址或 data:image（前端已压成 128px，限 40KB）；最多 400 条
-function cleanMerchants(v) {
-  const out = {};
-  if (!v || typeof v !== "object" || Array.isArray(v)) return out;
-  for (const [k, m] of Object.entries(v).slice(0, 400)) {
-    if (!k || k.length > 120 || !m || typeof m !== "object") continue;
-    const rec = {};
-    if (m.none) rec.none = 1;
-    else if (typeof m.d === "string" && /^[a-z0-9.-]{3,253}$/i.test(m.d)) rec.d = m.d.toLowerCase();
-    else if (typeof m.img === "string" && m.img.length <= 40_000 && /^(https:\/\/|data:image\/(png|jpeg|webp|gif);base64,)/.test(m.img)) rec.img = m.img;
-    else continue;
-    if (typeof m.name === "string") rec.name = m.name.slice(0, 80);
-    if (Number.isFinite(m.at)) rec.at = m.at;
-    out[k] = rec;
-  }
-  return out;
-}
 
 function cleanIgnore(v) {
   const out = { ids: {}, names: [] };
