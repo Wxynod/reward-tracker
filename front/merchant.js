@@ -26,6 +26,7 @@
   let sel = null;         // 选中项的 id（cand:… / found:… / none / img）
   let upload = null;      // 上传的图片（data URL）
   let pasted = null;      // 粘贴的图片（data URL）
+  let srcOf = { img: null, paste: null };   // 上传 / 粘贴的原图（只留在本机内存，点「调整范围」时用）
   let pasteNote = "", pasting = false;   // 粘贴那一行的提示（读不到剪贴板时说明原因）
   const touch = matchMedia("(pointer: coarse)").matches;
   const pasteKey = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent) ? "⌘V" : "Ctrl+V";
@@ -160,9 +161,11 @@
     } else {
       icon = thumb({ domain: s.d, img: s.img, name: s.name }, 56);
       name = s.name || s.d || "";
-      note = s.d ? s.d : L("图片已裁成正方形", "Cropped to a square");
+      note = s.d ? s.d : L("已从中间裁成正方形", "Cropped to a centred square");
     }
-    return `<div class="mp-preview">${icon}<div class="mp-pv-txt"><b>${esc(name)}</b><small>${esc(note)}</small></div></div>
+    const adj = (sel === "img" || sel === "paste") && srcOf[sel]
+      ? `<button type="button" class="btn ghost mp-adjust" data-mp-adjust>${L("调整范围", "Adjust")}</button>` : "";
+    return `<div class="mp-preview">${icon}<div class="mp-pv-txt"><b>${esc(name)}</b><small>${esc(note)}</small></div>${adj}</div>
       <p class="mp-scope">${L("银行描述是", "Applies to every charge described as")} <code>${esc(t.detail?.original_description || t.name || t.merchant)}</code>${L(" 的交易都会用这个（门店号等数字不算）", " (numbers such as store IDs are ignored)")}</p>`;
   }
   function listsHTML() {
@@ -259,9 +262,10 @@
     paint();
   }
 
-  // ---------------------------------------------------------------- 上传 / 粘贴：先在浏览器里裁切，再压成 128px WebP（白底，透明 PNG 也不会变黑）
-  // 选好图后弹出裁切框：拖动选位置，滑块 / 滚轮 / 双指缩放；可以缩到整张图放进框里（旁边补白）。
-  // 只有裁好的 128px 小图会存到云端，原图不上传。取消时返回 null。
+  // ---------------------------------------------------------------- 上传 / 粘贴：在浏览器里裁成正方形，再压成 128px WebP（白底，透明 PNG 也不会变黑）
+  // 默认直接从中间裁出最大的正方形，不用一张张手动裁；想换位置时点预览旁的「调整范围」打开裁切框
+  // （拖动选位置，滑块 / 滚轮 / 双指缩放；可以缩到整张图放进框里，旁边补白）。
+  // 只有裁好的 128px 小图会存到云端，原图不上传。
   const OUT = 128;
   function decode(file) {
     return new Promise((resolve, reject) => {
@@ -278,24 +282,37 @@
     g.drawImage(img, W / 2 + v.x - w / 2, W / 2 + v.y - h / 2, w, h);
   }
   function exportLogo(img, v, W) {
-    const c = document.createElement("canvas"); c.width = OUT; c.height = OUT;
-    const k = OUT / W;
-    drawLogo(img, c.getContext("2d"), OUT, { s: v.s * k, x: v.x * k, y: v.y * k });
+    // 大图一步缩到 128 会有锯齿：先画到 128 的 2^n 倍（不超过原图在框里的像素），再逐次减半
+    let T = OUT;
+    while (T * 2 <= W / v.s && T < 2048) T *= 2;
+    let c = document.createElement("canvas"); c.width = T; c.height = T;
+    const k = T / W;
+    drawLogo(img, c.getContext("2d"), T, { s: v.s * k, x: v.x * k, y: v.y * k });
+    while (T > OUT) {
+      T /= 2;
+      const h = document.createElement("canvas"); h.width = T; h.height = T;
+      const hg = h.getContext("2d"); hg.imageSmoothingQuality = "high";
+      hg.drawImage(c, 0, 0, T, T);
+      c = h;
+    }
     // 优先 WebP（同样清晰度比 JPEG 小三到五成），浏览器不支持时退回 JPEG
     const webp = c.toDataURL("image/webp", 0.82);
     return webp.startsWith("data:image/webp") ? webp : c.toDataURL("image/jpeg", 0.82);
   }
   let cropDone = null;   // 裁切框开着时：关掉它的函数（Esc / 关面板时用）
-  async function processLogo(file) {   // file 也可以是剪贴板里的 Blob
+  async function processLogo(file) {   // 默认：从中间裁最大的正方形，压到 128px，不弹框。file 也可以是剪贴板里的 Blob
+    const img = await decode(file);
+    try { return exportLogo(img, { s: 480 / Math.min(img.naturalWidth, img.naturalHeight), x: 0, y: 0 }, 480); }
+    finally { URL.revokeObjectURL(img.src); }
+  }
+  async function cropLogo(file) {   // 「调整范围」：手动裁切框。取消时返回 null
     const img = await decode(file);
     const panel = document.querySelector("#mpick .mp-panel");
     if (!panel) { URL.revokeObjectURL(img.src); return null; }
     const W = 480;                                   // 画布像素（显示时按 CSS 缩小，高分屏也清楚）
     const iw = img.naturalWidth, ih = img.naturalHeight;
     const cover = W / Math.min(iw, ih), contain = W / Math.max(iw, ih);
-    // 接近正方形的图默认铺满；很宽或很高的（比如横排的文字 logo）默认整张放进去
-    const wide = Math.max(iw, ih) / Math.min(iw, ih) > 1.25;
-    const v = { s: wide ? contain : cover, x: 0, y: 0 };
+    const v = { s: cover, x: 0, y: 0 };              // 从默认的中间正方形开始调
     const minS = contain, maxS = cover * 4;
     const clamp = () => {
       v.s = Math.min(maxS, Math.max(minS, v.s));
@@ -399,7 +416,7 @@
   }
   async function usePasted(blob) {
     pasting = true; pasteNote = ""; paint();
-    try { const out = await processLogo(blob); if (out) { pasted = out; sel = "paste"; } }
+    try { const out = await processLogo(blob); if (out) { pasted = out; srcOf.paste = blob; sel = "paste"; } }
     catch (err) { pasteNote = err.message; }
     pasting = false; paint();
   }
@@ -496,6 +513,16 @@
       }
       const p = e.target.closest("[data-pick]");
       if (p) { sel = p.dataset.pick; return paint(); }
+      if (e.target.closest("[data-mp-adjust]")) {
+        const k = sel, src = srcOf[k];
+        if (!src || cropDone) return;
+        cropLogo(src).then((out) => {
+          if (!out) return;
+          if (k === "img") upload = out; else pasted = out;
+          sel = k; paint();
+        }).catch((err) => toast(err.message));
+        return;
+      }
       if (e.target.closest("[data-mp-save]")) { const s = selected(); if (s) save(s); return; }
       if (e.target.closest("[data-mp-reset]")) return save(null);
     });
@@ -505,7 +532,7 @@
       const f = e.target.files?.[0];
       e.target.value = "";
       if (!f) return;
-      try { const out = await processLogo(f); if (out) { upload = out; sel = "img"; } paint(); }
+      try { const out = await processLogo(f); if (out) { upload = out; srcOf.img = f; sel = "img"; } paint(); }
       catch (err) { toast(err.message); }
     });
     RT_UTIL.swipeToClose(el, close, { fadeBackdrop: true });
@@ -529,7 +556,7 @@
   function open(t) {
     txn = t;
     labels = null; mine = [];
-    upload = null; pasted = null; pasteNote = ""; pasting = false; query = ""; found = []; searchMsg = ""; searching = false; seq++;
+    upload = null; pasted = null; srcOf = { img: null, paste: null }; pasteNote = ""; pasting = false; query = ""; found = []; searchMsg = ""; searching = false; seq++;
     cands = sortList(baseCandidates(t));
     sel = currentSel(t);
     savedSel = B.getOverride(t) ? selected() : null;

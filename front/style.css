@@ -2987,7 +2987,8 @@ button.d-icon:hover .d-icon-edit { transform: scale(1.08); }
   display: flex; align-items: center; gap: 14px; padding: 12px 14px;
   background: var(--card); border: 1px solid var(--line); border-radius: 14px;
 }
-.mp-pv-txt { min-width: 0; }
+.mp-pv-txt { min-width: 0; flex: 1; }
+.mp-adjust { flex: none; min-height: 36px; padding: 0 14px; font-size: 13px; }
 .mp-pv-txt b { display: block; font-size: 15px; overflow-wrap: anywhere; }
 .mp-pv-txt small { display: block; color: var(--muted); font-size: 12px; margin-top: 2px; overflow-wrap: anywhere; }
 .mp-scope { margin: 8px 2px 0; color: var(--muted); font-size: 12px; line-height: 1.5; }
