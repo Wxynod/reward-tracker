@@ -22,6 +22,7 @@
   let txn = null;         // 正在改的交易
   let cands = [];         // 推荐候选
   let found = [];         // 搜索结果
+  let mine = [];          // 搜索时匹配到的、你之前自己加过的 logo
   let sel = null;         // 选中项的 id（cand:… / found:… / none / img）
   let upload = null;      // 上传的图片（data URL）
   let pasted = null;      // 粘贴的图片（data URL）
@@ -31,7 +32,7 @@
   let query = "", searching = false, searchMsg = "", timer = 0, seq = 0;
 
   // ---------------------------------------------------------------- 候选
-  const idOf = (c) => (c.domain ? `d:${c.domain}` : `i:${c.img}`);
+  const idOf = (c) => (c.key ? `k:${c.key}` : c.domain ? `d:${c.domain}` : `i:${c.img}`);
   function tagText(c) {
     if (c.via === "plaid") return `Plaid · ${L("可信度", "confidence")} ${confText(c.conf)}`;
     if (c.via === "plaid-site") return L("Plaid 提供的网站", "Website from Plaid");
@@ -40,6 +41,7 @@
     if (c.via === "exact") return L("名称完全一致", "Exact name match");
     if (c.via === "similar") return L("名称相近", "Similar name");
     if (c.via === "url") return L("你输入的网址", "The website you typed");
+    if (c.via === "mine") return c.img ? L("你加过的图片", "Your image") : L("你之前选的", "Your earlier pick");
     return "";
   }
   // 越可靠越靠前：Plaid 高可信度 > 品牌表 > Plaid 网站 / logo > 同名品牌（认证过的在前）> 相近名称 > Plaid 低可信度
@@ -78,6 +80,42 @@
     return /^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(s) && /\.[a-z]{2,}$/.test(s) ? s : null;
   }
 
+  // ---------------------------------------------------------------- 你自己加过的 logo
+  // 搜索时最先显示：按商户名、银行描述和你起的名字匹配（中文也算），同一张图 / 同一个网站只出现一次
+  const nk = (s) => String(s || "").toLowerCase().replace(/[0-9]+/g, "").replace(/[^a-z\u3400-\u9fff]/g, "");
+  const GENERIC = new Set(["上传的图片", "粘贴的图片", "uploaded image", "pasted image"]);
+  let labels = null;      // 记录 key → 用过这条记录的商户名
+  function mineLabels() {
+    if (labels) return labels;
+    labels = new Map();
+    for (const t of state.txns || []) {
+      const k = B.keyOf(t);
+      if (!k || !t.merchant) continue;
+      const set = labels.get(k) || labels.set(k, new Set()).get(k);
+      set.add(t.merchant);
+    }
+    return labels;
+  }
+  function mineFor(q) {
+    const want = nk(q);
+    if (want.length < 2) return [];
+    const out = [], seen = new Set();
+    const recs = Object.entries(B.saved()).filter(([, v]) => v && !v.none && (v.img || v.d))
+      .sort(([, a], [, b]) => (b.img ? 1 : 0) - (a.img ? 1 : 0) || (b.at || 0) - (a.at || 0));
+    for (const [k, v] of recs) {
+      const names = [...(mineLabels().get(k) || [])];
+      const own = v.name && !GENERIC.has(String(v.name).toLowerCase()) ? v.name : "";
+      const hay = [k, own, ...names].map(nk);
+      if (!hay.some((h) => h.includes(want))) continue;
+      const same = v.img ? `i:${v.img}` : `d:${v.d}`;
+      if (seen.has(same)) continue;
+      seen.add(same);
+      out.push({ key: k, ...(v.img ? { img: v.img } : { domain: v.d }), name: names[0] || own || v.d || k, via: "mine" });
+      if (out.length >= 5) break;
+    }
+    return out;
+  }
+
   // ---------------------------------------------------------------- 现在选的是哪个
   function currentSel(t) {
     const m = B.current(t);
@@ -91,7 +129,7 @@
     if (sel === "img") return upload ? { img: upload, name: L("上传的图片", "Uploaded image") } : null;
     if (sel === "paste") return pasted ? { img: pasted, name: L("粘贴的图片", "Pasted image") } : null;
     const [kind, id] = [sel?.slice(0, sel.indexOf(":")), sel?.slice(sel.indexOf(":") + 1)];
-    const c = (kind === "cand" ? cands : found).find((x) => idOf(x) === id);
+    const c = (kind === "cand" ? cands : kind === "mine" ? mine : found).find((x) => idOf(x) === id);
     return c ? { ...(c.domain ? { d: c.domain } : { img: c.img }), name: c.name || c.domain || "" } : null;
   }
 
@@ -128,8 +166,11 @@
       <p class="mp-scope">${L("银行描述是", "Applies to every charge described as")} <code>${esc(t.detail?.original_description || t.name || t.merchant)}</code>${L(" 的交易都会用这个（门店号等数字不算）", " (numbers such as store IDs are ignored)")}</p>`;
   }
   function listsHTML() {
+    const mineBlock = query.trim() && mine.length
+      ? `<h4>${L("你加过的", "Added by you")}</h4><div class="mp-list">${mine.map((c) => optRow(c, "mine")).join("")}</div>`
+      : "";
     const searchBlock = query.trim()
-      ? `<h4>${L("搜索结果", "Search results")}</h4>
+      ? `${mineBlock}<h4>${L("品牌库", "Brand library")}</h4>
          <div class="mp-list">${found.map((c) => optRow(c, "found")).join("")}</div>
          ${searching ? `<p class="mp-msg">${L("搜索中…", "Searching…")}</p>` : searchMsg ? `<p class="mp-msg">${esc(searchMsg)}</p>` : ""}`
       : "";
@@ -184,6 +225,8 @@
     // 输入的像网址：直接作为第一个结果，不用等搜索
     const dom = asDomain(q);
     found = dom ? [{ domain: dom, via: "url" }] : [];
+    mine = mineFor(q);
+    if (sel?.startsWith("mine:") && !mine.some((c) => `mine:${idOf(c)}` === sel)) sel = null;
     searchMsg = "";
     if (!q.trim()) { searching = false; paint(); return; }
     searching = true;
@@ -199,7 +242,9 @@
       const res = B.enabled && term.length >= 2 ? fromSearch(await B.search(term), term) : [];
       if (my !== seq) return;
       found = [...(dom ? [{ domain: dom, via: "url" }] : []), ...res.filter((c) => c.domain !== dom)];
-      searchMsg = !found.length && !dom
+      searchMsg = !found.length && !dom && mine.length
+        ? L("品牌库里没找到，上面是你之前加过的。", "Nothing in the brand library. Your own logos are above.")
+        : !found.length && !dom
         ? (/[\u3400-\u9fff]/.test(q)
           ? L("品牌库里几乎只有英文名，中文名很难搜到。换成英文名或网址试试。", "The brand library is almost all English names. Try an English name or a website.")
           : L("没找到。试试别的英文写法，或者直接输入网址。", "Nothing found. Try another English spelling, or type the website."))
@@ -365,6 +410,7 @@
 
   function open(t) {
     txn = t;
+    labels = null; mine = [];
     upload = null; pasted = null; pasteNote = ""; pasting = false; query = ""; found = []; searchMsg = ""; searching = false; seq++;
     cands = sortList(baseCandidates(t));
     sel = currentSel(t);

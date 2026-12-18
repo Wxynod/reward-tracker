@@ -89,6 +89,11 @@
     if (cloud && Object.prototype.hasOwnProperty.call(cloud, k)) return cloud[k];
     return local[k] || null;
   }
+  // 用户自己选过的全部记录（云端优先，本机补上云端还没有的）
+  function saved() {
+    const cloud = (typeof state !== "undefined" ? state : null)?.rewards?.merchants || {};
+    return { ...local, ...cloud };
+  }
   function setLocal(k, v) {
     if (v) local[k] = v; else delete local[k];
     try { localStorage.setItem(LS, JSON.stringify(local)); } catch { /* 存满了也不影响云端 */ }
@@ -193,7 +198,7 @@
     domainUrl: (domain, size = 128) => logoUrl(domain, size),
     searchPending: (cb) => { onFound = cb; drain(); },
     // 选择面板（merchant.js）用
-    current, autoMatch, keyOf, getOverride, setLocal, search, domainOf, merchantCps, norm,
+    current, autoMatch, keyOf, getOverride, setLocal, saved, search, domainOf, merchantCps, norm,
     candidateSrcs: (m) => srcsOf({ ...m, manual: true }),
     _pickByName: (list, name) => pickByName(list, norm(name)),   // 测试用
   };

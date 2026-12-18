@@ -105,12 +105,29 @@
       { name: "Blue Bottle Coffee", type: "merchant", website: "bluebottlecoffee.com", logo_url: null, confidence_level: "VERY_HIGH" },
       { name: "Square", type: "payment_terminal", website: "squareup.com", logo_url: null, confidence_level: "LOW" },
     ] });
+  // &mmine=1：加一笔 Praise House 的交易，你之前给它上传过 logo（看「你加过的」排在搜索结果最前）
+  let mineRec = null;
+  if (q.has("mmine")) {
+    transactions.splice(3, 0, {
+      id: "txpraise", account_id: "gold", date: day(4), authorized_date: day(4), name: "PRAISE HOUSE TSING YI HK", merchant: "Praise House",
+      amount: 38.5, currency: "USD", category: "FOOD_AND_DRINK", category_detail: "FOOD_AND_DRINK_COFFEE", mcc: "5814",
+      channel: "in store", website: null, pending: false, logo: null,
+      detail: { original_description: "PRAISE HOUSE TSING YI HK", personal_finance_category: { primary: "FOOD_AND_DRINK", detailed: "FOOD_AND_DRINK_COFFEE", confidence_level: "LOW" } },
+    });
+    const c = document.createElement("canvas"); c.width = c.height = 128;
+    const g = c.getContext("2d");
+    g.fillStyle = "#7a2e8c"; g.fillRect(0, 0, 128, 128);
+    g.fillStyle = "#fff"; g.font = "bold 30px serif"; g.textAlign = "center"; g.textBaseline = "middle";
+    g.fillText("Praise", 64, 52); g.font = "18px serif"; g.fillText("HOUSE", 64, 84);
+    mineRec = { praisehousetsingyihk: { img: c.toDataURL("image/png"), name: "上传的图片", at: Date.now() - 864e5 } };
+  }
   const data = {
     env: "production", items, transactions,
     benefits: [{ id: "b1", name: "Amex Gold 开卡消费", account_id: "gold", type: "spend", target: 6000, start: day(60), end: ahead(30), keywords: "", note: "" }],
     rewards: { cards: {}, rules: {}, closing: {}, cardface: {}, ignore: { ids: {}, names: [] },
       balances: { chase_ur: { value: 164328, updated: day(40) }, citi_ty: { value: 74771, updated: day(40) },
-        amex_mr: { value: 52310, updated: day(40) }, marriott: { value: 98400, updated: day(40) } } },
+        amex_mr: { value: 52310, updated: day(40) }, marriott: { value: 98400, updated: day(40) } },
+      ...(mineRec ? { merchants: mineRec } : {}) },
     trackers: {}, fetch_meta: { sync_at: new Date().toISOString(), fetch_at: new Date().toISOString() }, fx: null,
   };
   const replies = {
@@ -130,6 +147,11 @@
     addEventListener("load", () => setTimeout(() => {
       window.RT_DETAIL?.open(q.get("detail"));
       if (q.has("mpick")) setTimeout(() => window.RT_MERCHANT?.open(state.txns.find((t) => t.id === q.get("detail"))), 500);
+      // 再加 &mq=关键词：在搜索框里输入
+      if (q.has("mq")) setTimeout(() => {
+        const box = document.querySelector("#mpick [data-mp-q]");
+        if (box) { box.value = q.get("mq"); box.dispatchEvent(new Event("input", { bubbles: true })); }
+      }, 1300);
       // 再加 &mpaste=1：模拟按 ⌘V 粘贴一张示例图片（走真正的 paste 事件）
       if (q.has("mpaste")) setTimeout(() => {
         const c = document.createElement("canvas"); c.width = 240; c.height = 160;

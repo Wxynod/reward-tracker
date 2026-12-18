@@ -3069,3 +3069,4 @@ html[data-theme="dark"] .mp-thumb img { filter: brightness(.94); }
 /* 商户 logo 面板：上传 / 粘贴两行的说明可以折到第二行，读不到剪贴板时的提示用警示色 */
 .mp-up .mp-txt small, .mp-paste .mp-txt small { white-space: normal; }
 .mp-txt small.mp-warn { color: var(--warn-ink, var(--muted)); }
+.mp-tag.t-mine { color: var(--seal); }
