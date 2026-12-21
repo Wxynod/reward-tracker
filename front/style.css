@@ -1649,12 +1649,13 @@ html, body { overflow-x: clip; }
 @media (max-width: 640px) {
   .due-by { margin: 8px 0 0; padding: 8px 10px 8px 11px; gap: 6px 10px; border-radius: 10px; }
   .cal-head + .due-by { margin-top: 8px; }
-  .db-ctl { justify-content: space-between; gap: 6px 8px; flex-wrap: nowrap; }
+  .db-ctl { justify-content: flex-start; gap: 6px 8px; flex-wrap: wrap; }
   .db-pick { gap: 6px; font-size: 12px; min-width: 0; }
   .db-pick .csel { min-width: 0; }
   .db-pick .csel-btn { min-height: 30px; padding: 2px 8px; font-size: 12px; }
-  .db-quick { flex: none; }
-  .db-quick button { padding: 2px 7px; font-size: 11.5px; }
+  /* 手机上快捷选项单独一行、平分宽度，日期不再被挤成省略号 */
+  .db-quick { flex: 1 1 100%; display: flex; }
+  .db-quick button { flex: 1; padding: 3px 4px; font-size: 12px; }
   .db-totals { gap: 2px 16px; }
   .db-cur b { font-size: 17px; }
   .db-cur small { display: none; }
@@ -1662,9 +1663,6 @@ html, body { overflow-x: clip; }
   .db-more { padding: 3px 8px 3px 10px; font-size: 11.5px; align-self: end; }
   .db-list { left: 0; width: auto; max-height: 56dvh; padding: 8px; }
   .cal-day.due-end:not(.today)::after { inset: 1px; border-radius: 7px; }
-}
-@media (max-width: 380px) {
-  .db-quick button:nth-child(3) { display: none; }
 }
 
 /* 语言切换 */
