@@ -379,6 +379,8 @@
       </div>`;
     document.body.appendChild(el);
     el.addEventListener("click", (e) => {
+      // 明细弹层开着时，点它外面先收起
+      if (ui.dueOpen && !e.target.closest(".due-by")) { ui.dueOpen = false; paintDue(el); }
       if (e.target.closest("[data-cal-close]")) return close();
       const nav = e.target.closest("[data-cal-nav]");
       if (nav) {
@@ -512,6 +514,8 @@
     if (!el || el.hidden) return;
     const ad = document.getElementById("acct-detail");
     if (ad && !ad.hidden) return;   // 账户详情叠在上面时，按键交给它
+    if (document.querySelector(".csel-pop.open")) return;   // 日期选择弹层开着时，按键交给它
+    if (e.key === "Escape" && ui.dueOpen) { e.stopPropagation(); ui.dueOpen = false; paintDue(el); el.querySelector("[data-due-toggle]")?.focus({ preventScroll: true }); return; }
     if (e.key === "Escape") { e.stopPropagation(); close(); }
     if (e.key === "ArrowLeft") el.querySelector('[data-cal-nav="-1"]')?.click();
     if (e.key === "ArrowRight") el.querySelector('[data-cal-nav="1"]')?.click();
