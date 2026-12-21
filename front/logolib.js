@@ -31,11 +31,21 @@
     "tsing", "yi", "tsuen", "kwai", "shatin", "tsim", "tsui", "mongkok", "mong", "kok", "causeway", "wanchai", "chai", "tuen", "mun",
     "yuen", "tseung", "kwan", "sheung", "shui", "aberdeen", "lantau", "tko", "admiralty", "nt", "hksar",
     "ltd", "limited", "co", "inc", "llc", "corp", "company", "the", "and", "of",
+    // 付款渠道、币种、内地城市、银行填的占位词（回测里这些词让不相干的商户互相配上）
+    "wan", "road", "rd", "street", "alipayhk", "alipay", "wechat", "wechatpay", "weixin", "payme", "sales", "unknown", "na", "nil",
+    "cny", "rmb", "hkd", "usd", "mop", "beijing", "shanghai", "shenzhen", "shenzhenshi", "guangzhou", "guangzhoushi",
   ]);
+  // 描述里的地址从这里开始（「…27/F, TOWER ONE, TIMES SQUARE…」「SHOP 209 LEVEL 2…」），后面的不算商户名。
+  // AlipayHK 的交易都带着支付宝香港自己的办公地址，不去掉的话所有 AlipayHK 商户都长得很像。
+  const ADDR = /\d+\s*\/\s*F\b|\bG\s*\/\s*F\b|\bSHOPS?\s+(?:UNITS?\s+)?[A-Z]?\d|\bLEVEL\s+\d|\bUNITS?\s+[A-Z]?\d|\bTOWER\s+(?:ONE|TWO|THREE|\d)|\bFLOOR\b/i;
+  function stripAddr(s) {
+    const m = ADDR.exec(s);
+    return m && m.index >= 3 ? s.slice(0, m.index) : s;
+  }
   const descOf = (t) => String(t.detail?.original_description || t.name || t.merchant || "");
   function tokens(s) {
     const out = new Set();
-    for (const w of String(s).toLowerCase().replace(/[0-9]+/g, " ").match(/[a-z]+|[\u3400-\u9fff]+/g) || []) {
+    for (const w of stripAddr(String(s)).toLowerCase().replace(/[0-9]+/g, " ").match(/[a-z]+|[\u3400-\u9fff]+/g) || []) {
       if (/^[a-z]/.test(w)) { if (w.length >= 2 && !STOP.has(w)) out.add(w); }
       else if (w.length === 1) out.add(w);
       else for (let i = 0; i < w.length - 1; i++) out.add(w.slice(i, i + 2));
