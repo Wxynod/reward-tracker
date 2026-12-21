@@ -68,7 +68,7 @@
   };
   function logoRow(m) {
     const what = m.name || m.domain || (m.img ? (m.manual ? "上传的图片" : "Plaid logo") : "类别图标");
-    const how = SRC_ZH[m.src] + (m.conf ? ` · 可信度${CONF[m.conf] || m.conf}` : "") + (m.src === "similar" ? ` · ${Math.round(m.score * 100)}% · ${m.from}` : "");
+    const how = (m.src === "similar" && m.nm ? "按 logo 库里的商户名配上" : SRC_ZH[m.src]) + (m.conf ? ` · 可信度${CONF[m.conf] || m.conf}` : "") + (m.src === "similar" ? (m.nm ? ` · 商户名「${m.nm}」` : ` · ${Math.round(m.score * 100)}%`) + ` · ${m.from}` : "");
     return `<span class="mrow"><span class="mrow-txt"><b>${esc(what)}</b><small>${esc(how)}</small></span><button type="button" class="mrow-btn" data-mpick>更换</button></span>`;
   }
   window.dIconFail = (img) => {

@@ -43,6 +43,7 @@
     if (c.via === "similar") return L("名称相近", "Similar name");
     if (c.via === "url") return L("你输入的网址", "The website you typed");
     if (c.via === "mine") return (c.img ? L("你加过的图片", "Your image") : L("你之前选的", "Your earlier pick")) + (c.count > 1 ? L(` · 用在 ${c.count} 种描述`, ` · used for ${c.count} descriptions`) : "");
+    if (c.via === "lib" && c.nm) return L(`商户名「${c.nm}」`, `Merchant name "${c.nm}"`);
     if (c.via === "lib") return L(`描述相似 ${Math.round(c.score * 100)}%`, `${Math.round(c.score * 100)}% similar description`);
     return "";
   }
@@ -70,7 +71,7 @@
     if (t.website) addTo(list, { domain: B.domainOf(t.website), via: "plaid-site" });
     if (t.logo) addTo(list, { img: t.logo, name: t.merchant, via: "plaid-logo" });
     // logo 库里描述最像的几张（自动匹配用的就是第一张，达到阈值才会自动用）
-    for (const c of window.RT_LOGOLIB?.suggest(t, 3) || []) if (c.score >= 0.2) addTo(list, { ...c, via: "lib" });
+    for (const c of window.RT_LOGOLIB?.suggest(t, 3) || []) if (c.sure || c.score >= 0.2) addTo(list, { ...c, via: "lib" });
     return list;
   }
   function fromSearch(results, name) {
@@ -216,7 +217,7 @@
   }
   function autoNote() {
     const m = B.autoMatch(txn, { queueSearch: false });
-    return { table: L("品牌对照表", "brand list"), plaid: "Plaid", "plaid-site": L("Plaid 网站", "Plaid website"), "plaid-logo": L("Plaid logo", "Plaid logo"), name: L("同名品牌", "same-name brand"), similar: L(`描述相似 ${Math.round((m.score || 0) * 100)}%`, `${Math.round((m.score || 0) * 100)}% similar description`), none: L("没有匹配到", "no match") }[m.src] || "";
+    return { table: L("品牌对照表", "brand list"), plaid: "Plaid", "plaid-site": L("Plaid 网站", "Plaid website"), "plaid-logo": L("Plaid logo", "Plaid logo"), name: L("同名品牌", "same-name brand"), similar: m.nm ? L(`商户名「${m.nm}」`, `merchant name "${m.nm}"`) : L(`描述相似 ${Math.round((m.score || 0) * 100)}%`, `${Math.round((m.score || 0) * 100)}% similar description`), none: L("没有匹配到", "no match") }[m.src] || "";
   }
   let savedSel = null;
 

@@ -132,7 +132,7 @@
     if (t.logo) return { img: t.logo, src: "plaid-logo" };
     // ⑤ logo 库：和已经配过 logo 的银行描述足够相似（logolib.js，阈值由回测定）
     const sim = lib ? window.RT_LOGOLIB?.match(t) : null;
-    if (sim) return { ...(sim.domain ? { domain: sim.domain } : { img: sim.img }), src: "similar", score: sim.score, from: sim.from, name: sim.name };
+    if (sim) return { ...(sim.domain ? { domain: sim.domain } : { img: sim.img }), src: "similar", score: sim.score, from: sim.from, name: sim.name, nm: sim.nm };
     const key = norm(t.merchant);
     if (key && searched.has(key)) return searched.get(key) ? { domain: searched.get(key), src: "name" } : { src: "none" };
     if (queueSearch && key && CLIENT_ID && !queue.includes(t.merchant)) queue.push(t.merchant);

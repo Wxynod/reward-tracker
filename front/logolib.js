@@ -20,7 +20,11 @@
   // 回测选出来的参数（见设置 → 商户 logo 库 → 回测）
   const METRIC = "jaccard";
   // 2026-12-21 用 Tom 的 583 种已配 logo 描述回测（去掉地址和地名后）：35% 时 330 对 / 29 错 / 100 漏，精确率 92%，召回率 77%，F0.5 0.884（最高）；40% 是 314 / 26 / 117，F0.5 0.877
-  const THRESHOLD = window.RT_LLIB_T ?? 0.35;
+  // 2026-12-21 Tom 的想法：给每张 logo 总结出商户名，新交易的描述以这个名字开头（或者大部分字母一样）就直接配上；
+  // 相似度 90% 以上的直接用；两样都没有，再用相似度兜底，兜底阈值也是回测选的（见下面 backtest 的「商户名」那张表）
+  const NAMES = window.RT_LLIB_NAMES ?? true;
+  const SURE = 0.9;
+  const THRESHOLD = window.RT_LLIB_T ?? (NAMES ? 0.5 : 0.35);
 
   // ---------------------------------------------------------------- 分词
   // 「SQ *HANA CAFE 90600 HONGKONG HKG」→ [hana, cafe]：去掉数字、单个字母、付款渠道前缀和地名这类到处都有的词；
@@ -98,6 +102,104 @@
     return null;
   }
 
+  // ---------------------------------------------------------------- 商户名
+  // 描述开头的付款渠道（「ALP*」「WEIXIN*」「SAMS_PAY」「AplPay KPAY*」…）不算商户名，跳过
+  const PREFIX = new Set(["applepay", "aplpay", "gglpay", "sampay", "alipay", "alipayhk", "alp", "weixin", "wechat", "wechatpay", "bea", "bancilchn", "kpay", "kpayhkg",
+    "qfpay", "sq", "tst", "ums", "ocl", "cko", "bbmsl", "cpayment", "paypal", "sales", "offer", "fh", "bt", "cl", "ctlp", "fp", "hsbcpclo", "metapay", "qr", "sp", "ubr",
+    "zettle", "py", "pp", "google", "boc", "gcag"]);
+  // 单独做商户名太泛的词（地名、公司后缀）
+  const NGEN = new Set(["hk", "hkg", "hong", "kong", "hongkong", "kowloon", "kln", "china", "cn", "chn", "us", "usa", "the", "and", "of", "ltd", "limited", "co", "inc",
+    "llc", "corp", "company", "shanghai", "beijing", "shenzhen", "shenzhenshi", "shanghaishi", "beijingshi", "city", "taipei", "tokyo", "london", "macau", "singapore",
+    "new", "san", "los", "las", "north", "south", "west", "east", "central"]);
+  const CJK = /[\u3400-\u9fff]/;
+  // 「AplPay KPAY*SILK TEA HONG KONG HK」→ [silk, tea, hong, kong, hk]：去掉地址、数字和开头的付款渠道
+  function nameToks(s) {
+    s = String(s);
+    const m = ADDR.exec(s);
+    if (m && m.index >= 3) s = s.slice(0, m.index);
+    const toks = s.toLowerCase().replace(/['’]/g, "").replace(/[0-9]+/g, " ").match(/[a-z]+|[\u3400-\u9fff]+/g) || [];
+    let i = 0;
+    while (i < toks.length - 1 && (PREFIX.has(toks[i]) || (toks[i] === "sams" && toks[i + 1] === "pay") || (toks[i] === "pay" && i > 0))) i++;
+    const out = toks.slice(i);
+    if (out[0]) for (const p of ["alipayhk", "alipay", "weixin", "applepay"]) if (out[0].startsWith(p) && out[0].length >= p.length + 3) { out[0] = out[0].slice(p.length); break; }
+    return out;
+  }
+  const ngen = (t) => (CJK.test(t) ? t.length < 2 : t.length <= 2 || NGEN.has(t));
+  const nameOk = (c) => (CJK.test(c) ? c.length >= 2 : c.length >= 4);
+  const sameTok = (a, b) => a === b || (a.length >= 4 && b.length >= 4 && (a.startsWith(b) || b.startsWith(a)));
+  const lcp = (a, b) => { let i = 0; while (i < a.length && i < b.length && a[i] === b[i]) i++; return i; };
+  // 一张 logo 的商户名：把它的描述按开头分组，每组取共同的开头几个词；只有一条描述的组取第一个词（太短再带上第二个）。
+  // Brandfetch 的品牌名如果正好是描述的开头，也算一个名字。skip：回测时拿掉的那个描述 key
+  function namesOf(L0, id, skip = null) {
+    if (!skip && L0.names.has(id)) return L0.names.get(id);
+    const g0 = L0.logos.get(id);
+    const list = [...g0.keys].filter((k) => k !== skip).map((k) => ({ k, t: L0.keys.get(k).nt.slice(0, 4) })).filter((x) => x.t.length);
+    const groups = [];
+    for (const { k, t } of list) {
+      const g = groups.find((g) => sameTok(g.toks[0], t[0]) || lcp(g.c, t.join("")) >= 5);
+      if (!g) { groups.push({ toks: t.slice(0, 3), c: t.slice(0, 3).join(""), n: 1, key: k }); continue; }
+      g.n++;
+      let j = 0;
+      while (j < g.toks.length && j < t.length && sameTok(g.toks[j], t[j])) j++;
+      g.toks = g.toks.slice(0, Math.max(1, j)).map((x, i) => (t[i] && t[i].length < x.length ? t[i] : x));
+      g.c = g.toks.join("");
+    }
+    const out = [];
+    for (const g of groups) {
+      let h = g.toks;
+      if (g.n === 1) { h = [h[0]]; if (h[0].length < 6 && g.toks[1] && !ngen(g.toks[1])) h.push(g.toks[1]); }
+      while (h.length > 1 && ngen(h[h.length - 1])) h = h.slice(0, -1);
+      const c = h.join("");
+      if (!nameOk(c) || h.every(ngen) || out.some((o) => o.c === c)) continue;
+      out.push({ h, c, n: g.n, key: g.key });
+    }
+    const bn = String(g0.name || "").toLowerCase().replace(/[^a-z]/g, "");
+    const hit = bn.length >= 4 && !/^(pasted|uploaded)image/.test(bn) && list.find((x) => x.t.join("").startsWith(bn));
+    if (hit && !out.some((o) => o.c === bn)) out.push({ h: [bn], c: bn, n: list.length, key: hit.k });
+    out.sort((a, b) => b.n - a.n);
+    if (!skip) L0.names.set(id, out);
+    return out;
+  }
+  // 描述 dt（已分好词）里有没有这个名字：要从描述开头算起（名字 10 个字母以上的，出现在中间也算）；
+  // 完全一样要在词的边界结束（短名字「best」不会配上「BESTWAY」），或者开头 85% 以上的字母一样
+  function nameHit(dt, g) {
+    const whole = dt.join("");
+    if (whole.length >= 4 && dt.length <= 2 && !dt.every(ngen) && g.c.startsWith(whole)) return { len: whole.length, i: 0 };
+    for (let i = 0; i < dt.length; i++) {
+      if (i > 0 && g.c.length < 10) break;
+      const c = dt.slice(i).join(""), l = lcp(c, g.c);
+      if (l === g.c.length) {
+        let acc = 0, edge = false;
+        for (const t of dt.slice(i)) { acc += t.length; if (acc === l) { edge = true; break; } if (acc > l) break; }
+        if (edge || l >= 6) return { len: l, i };
+      } else if (l >= 5 && l >= 0.85 * g.c.length) return { len: l, i };
+    }
+    return null;
+  }
+  // 名字配得最长的那张 logo
+  function nameMatch(L0, dt, skip = null, own = null) {
+    if (!dt.length) return null;
+    let best = null;
+    for (const id of L0.logos.keys()) {
+      for (const g of namesOf(L0, id, id === own ? skip : null)) {
+        const h = nameHit(dt, g);
+        if (!h) continue;
+        const s = h.len - h.i * 0.5;
+        if (!best || s > best.s) best = { id, s, name: g.h.join(" "), key: g.key };
+      }
+    }
+    return best;
+  }
+  // 最后的决定：相似度 ≥ 90% → 名字 → 相似度 ≥ 阈值
+  function decide(L0, toks, dt, { skip = null, own = null, T = THRESHOLD, top } = {}) {
+    if (top === undefined) top = rankFor(toks, L0, { skip })[0] || null;
+    if (NAMES && top && top.score >= SURE) return { ...top, how: "sure" };
+    const nm = NAMES ? nameMatch(L0, dt, skip, own) : null;
+    if (nm) return { id: nm.id, key: nm.key, desc: L0.keys.get(nm.key)?.desc || "", score: top?.id === nm.id ? top.score : null, how: "name", nm: nm.name };
+    if (top && T != null && top.score >= T) return { ...top, how: "sim" };
+    return null;
+  }
+
   let lib = null, libSig = null, matchCache = new Map();
   function signature() {
     const s = typeof state !== "undefined" ? state : null;
@@ -109,16 +211,16 @@
   function build() {
     const sig = signature();
     if (lib && sigEq(sig, libSig)) return lib;
-    const keys = new Map(), logos = new Map(), all = new Map();   // all：全部描述 key（算 IDF 用）
+    const keys = new Map(), logos = new Map(), all = new Map(), nts = new Map();   // all：全部描述 key（算 IDF 用）；nts：商户名用的分词
     const txns = (typeof state !== "undefined" ? state.txns : null) || [];
     for (const t of txns) {
       const k = B.keyOf(t);
       if (!k) continue;
-      if (!all.has(k)) all.set(k, tokens(descOf(t)));
+      if (!all.has(k)) { all.set(k, tokens(descOf(t))); nts.set(k, nameToks(descOf(t))); }
       if (keys.has(k)) { const e = keys.get(k); e.descs.add(descOf(t)); if (t.merchant) e.merchants.add(t.merchant); continue; }
       const d = direct(t);
       if (!d) continue;
-      const e = { key: k, desc: descOf(t), toks: all.get(k), logo: d.id, descs: new Set([descOf(t)]), merchants: new Set(t.merchant ? [t.merchant] : []) };
+      const e = { key: k, desc: descOf(t), toks: all.get(k), nt: nts.get(k), logo: d.id, descs: new Set([descOf(t)]), merchants: new Set(t.merchant ? [t.merchant] : []) };
       keys.set(k, e);
       let g = logos.get(d.id);
       if (!g) logos.set(d.id, g = { ...d, keys: new Set(), descs: new Set(), merchants: new Set(), manual: false, at: 0 });
@@ -132,8 +234,8 @@
       const d = o.d ? { id: `d:${o.d}`, src: "brandfetch", domain: o.d } : o.img ? (/^data:/.test(o.img) ? { id: `i:${hashStr(o.img)}`, src: "upload", img: o.img } : { id: `u:${o.img}`, src: "plaid", img: o.img }) : null;
       if (!d) continue;
       const toks = tokens(k.replace(/[\u3400-\u9fff]+/g, (m) => ` ${m} `));
-      keys.set(k, { key: k, desc: k, toks, logo: d.id, descs: new Set(), merchants: new Set(), orphan: true });
-      if (!all.has(k)) all.set(k, toks);
+      keys.set(k, { key: k, desc: k, toks, nt: nameToks(k), logo: d.id, descs: new Set(), merchants: new Set(), orphan: true });
+      if (!all.has(k)) { all.set(k, toks); nts.set(k, nameToks(k)); }
       let g = logos.get(d.id);
       if (!g) logos.set(d.id, g = { ...d, name: o.name, keys: new Set(), descs: new Set(), merchants: new Set(), manual: true, at: 0 });
       g.keys.add(k); g.manual = true;
@@ -151,7 +253,7 @@
     for (const toks of all.values()) for (const x of toks) df.set(x, (df.get(x) || 0) + 1);
     const N = all.size || 1;
     const w = (x) => Math.log((N + 1) / ((df.get(x) || 0) + 0.5));
-    lib = { keys, logos, all, w, N };
+    lib = { keys, logos, all, nts, w, N, names: new Map() };
     libSig = sig; matchCache = new Map();
     return lib;
   }
@@ -182,11 +284,11 @@
     const k = B.keyOf(t);
     if (!k) return null;
     if (matchCache.has(k)) return matchCache.get(k);
-    const top = rankFor(L0.all.get(k) || tokens(descOf(t)), L0)[0];
+    const r = decide(L0, L0.all.get(k) || tokens(descOf(t)), L0.nts.get(k) || nameToks(descOf(t)));
     let out = null;
-    if (top && top.score >= THRESHOLD) {
-      const g = L0.logos.get(top.id);
-      out = { ...(g.domain ? { domain: g.domain } : { img: g.img }), name: nameOf(L0, top), score: top.score, from: top.desc, lib: g.src };
+    if (r) {
+      const g = L0.logos.get(r.id);
+      out = { ...(g.domain ? { domain: g.domain } : { img: g.img }), name: nameOf(L0, r), score: r.score, from: r.desc, lib: g.src, how: r.how, nm: r.nm };
     }
     matchCache.set(k, out);
     return out;
@@ -196,54 +298,80 @@
     const L0 = build();
     const k = B.keyOf(t);
     const toks = (k && L0.all.get(k)) || tokens(descOf(t));
-    return rankFor(toks, L0, { skip: k }).slice(0, n).map((r) => {
+    const ranked = rankFor(toks, L0, { skip: k });
+    const pick = decide(L0, toks, (k && L0.nts.get(k)) || nameToks(descOf(t)), { skip: k, top: ranked[0] || null });
+    let list = ranked.slice(0, n);
+    if (pick?.how === "name") list = [{ ...pick, score: pick.score ?? ranked.find((r) => r.id === pick.id)?.score ?? 0 }, ...list.filter((r) => r.id !== pick.id)].slice(0, n);
+    return list.map((r) => {
       const g = L0.logos.get(r.id);
-      return { ...(g.domain ? { domain: g.domain } : { img: g.img }), name: nameOf(L0, r), score: r.score, from: r.desc, sure: THRESHOLD != null && r.score >= THRESHOLD };
+      return { ...(g.domain ? { domain: g.domain } : { img: g.img }), name: nameOf(L0, r), score: r.score, from: r.desc, sure: pick?.id === r.id, nm: pick?.id === r.id ? pick.nm : undefined };
     });
   }
 
+  const pct = (x) => `${Math.round(x * 100)}%`;
   // ---------------------------------------------------------------- 回测
   // 每种「已经配上 logo」的描述 key 轮流拿出来，只用其余描述去配，看配上的 logo 对不对。
   //   该配上：这张 logo 在库里还有别的描述（拿掉这条后仍然存在）；不该配上：这张 logo 只用在这一种描述上
   //   TP 配上了、而且是对的 logo；FP 配上了、但 logo 不对（其中又分「认错成别家」和「本不该配」）；
   //   FN 该配上却没配上；TN 不该配、也没配。
   const GRID = Array.from({ length: 15 }, (_, i) => +(0.25 + i * 0.05).toFixed(2));
-  function backtest({ metric = METRIC, grid = GRID } = {}) {
+  const score = (table, tol = 0.005) => {
+    for (const x of table) {
+      x.fp = x.wrong + x.spurious;
+      x.precision = x.tp + x.fp ? x.tp / (x.tp + x.fp) : 1; x.recall = x.tp + x.fn ? x.tp / (x.tp + x.fn) : 0;
+      x.f05 = x.precision + x.recall ? (1.25 * x.precision * x.recall) / (0.25 * x.precision + x.recall) : 0;
+    }
+    // 选 F0.5 最高的阈值（认错 logo 比漏配更糟，所以精确率的权重是召回率的 2 倍）；
+    // F0.5 和最高值相差不到 0.005 的算打平，打平取较大的阈值（错配更少）。商户名那张表直接取最高分（「不兜底」和 50% 只差 0.001，但 50% 多配对 8 个）
+    const top = Math.max(...table.map((r) => r.f05));
+    return table.filter((r) => r.f05 >= top - tol).reduce((a, b) => ((b.T ?? 9) > (a.T ?? 9) ? b : a));
+  };
+  const tally = (T, rows, pick) => {
+    const x = { T, tp: 0, wrong: 0, spurious: 0, fn: 0, tn: 0 };
+    for (const r of rows) {
+      const p = pick(r);
+      if (p && p === r.truth) x.tp++;
+      else if (p && r.peers) x.wrong++;
+      else if (p) x.spurious++;
+      else if (r.peers) x.fn++;
+      else x.tn++;
+    }
+    return x;
+  };
+  // method：jaccard（算法 A，只看相似度）/ names（先看商户名：相似度 ≥ 90% 直接用 → 商户名 → 相似度兜底，阈值见 grid）
+  function backtest({ metric = METRIC, method = metric, grid } = {}) {
     const L0 = build();
+    const names = method === "names";
+    const m = names ? "jaccard" : method;
+    grid = grid || (names ? [null, 0.35, 0.4, 0.45, 0.5, 0.55, 0.6, 0.65, 0.7] : GRID);
     const rows = [];
     for (const e of L0.keys.values()) {
       if (e.orphan) continue;
       const peers = L0.logos.get(e.logo).keys.size > 1;
-      const top = rankFor(e.toks, L0, { skip: e.key, metric })[0] || null;
-      rows.push({ key: e.key, desc: e.desc, truth: e.logo, peers, pred: top?.id || null, score: top?.score || 0, via: top?.desc || "" });
+      const top = rankFor(e.toks, L0, { skip: e.key, metric: m })[0] || null;
+      const nm = names ? (top && top.score >= SURE ? null : nameMatch(L0, e.nt, e.key, e.logo)) : null;
+      rows.push({ key: e.key, desc: e.desc, truth: e.logo, peers, pred: top?.id || null, score: top?.score || 0, via: top?.desc || "",
+        nm: nm && { id: nm.id, name: nm.name, via: L0.keys.get(nm.key)?.desc || "" } });
     }
     // 还没有 logo 的描述：真实答案不知道，只能数一数在每个阈值下会被配上多少
     const open = [];
     for (const [k, toks] of L0.all) {
       if (L0.keys.has(k)) continue;
-      const top = rankFor(toks, L0, { metric })[0];
-      open.push(top?.score || 0);
+      const top = rankFor(toks, L0, { metric: m })[0];
+      const s = top?.score || 0;
+      open.push({ s, nm: names && s < SURE && !!nameMatch(L0, L0.nts.get(k) || []) });
     }
-    const table = grid.map((T) => {
-      let tp = 0, wrong = 0, spurious = 0, fn = 0, tn = 0;
-      for (const r of rows) {
-        const hit = r.pred && r.score >= T;
-        if (hit && r.pred === r.truth) tp++;
-        else if (hit && r.peers) wrong++;
-        else if (hit) spurious++;
-        else if (r.peers) fn++;
-        else tn++;
-      }
-      const fp = wrong + spurious;
-      const precision = tp + fp ? tp / (tp + fp) : 1, recall = tp + fn ? tp / (tp + fn) : 0;
-      const f05 = precision + recall ? (1.25 * precision * recall) / (0.25 * precision + recall) : 0;
-      return { T, tp, fp, wrong, spurious, fn, tn, precision, recall, f05, newly: open.filter((s) => s >= T).length };
-    });
-    // 选 F0.5 最高的阈值（认错 logo 比漏配更糟，所以精确率的权重是召回率的 2 倍）；
-    // F0.5 和最高值相差不到 0.005 的算打平，打平取较大的阈值（错配更少）
-    const top = Math.max(...table.map((r) => r.f05));
-    const best = table.filter((r) => r.f05 >= top - 0.005).reduce((a, b) => (b.T > a.T ? b : a));
-    return { metric, rows, table, best, labelled: rows.length, positives: rows.filter((r) => r.peers).length, open: open.length };
+    const pickAt = (T) => (r) => {
+      if (names && r.pred && r.score >= SURE) return r.pred;
+      if (r.nm) return r.nm.id;
+      return r.pred && T != null && r.score >= T ? r.pred : null;
+    };
+    const table = grid.map((T) => ({ ...tally(T, rows, pickAt(T)), newly: open.filter((o) => (names && o.s >= SURE) || o.nm || (T != null && o.s >= T)).length }));
+    const best = score(table, names ? 0 : 0.005);
+    const sel = pickAt(best.T);
+    const misses = rows.filter((r) => { const p = sel(r); return p && p !== r.truth; })
+      .map((r) => (names && r.nm && !(r.pred && r.score >= SURE) ? { desc: r.desc, via: r.nm.via, how: `「${r.nm.name}」` } : { desc: r.desc, via: r.via, how: pct(r.score) }));
+    return { metric: m, method, rows, table, best, misses, labelled: rows.length, positives: rows.filter((r) => r.peers).length, open: open.length };
   }
 
   // ---------------------------------------------------------------- 设置里的「商户 logo 库」
@@ -257,8 +385,8 @@
   function settingsHTML() {
     const c = counts();
     const th = THRESHOLD == null ? L("还没开启", "off") : `${Math.round(THRESHOLD * 100)}%`;
-    return `<p class="hint">${L(`${c.logos} 张 logo，用在 ${c.keys} 种银行描述上：Brandfetch ${c.brandfetch} 张，你上传的 ${c.upload} 张${c.plaid ? `，Plaid 图片 ${c.plaid} 张` : ""}。没有 logo 的新交易会和这些描述比相似度，达到 ${th} 自动配上。`,
-      `${c.logos} logos used across ${c.keys} bank descriptions: ${c.brandfetch} from Brandfetch, ${c.upload} uploaded by you${c.plaid ? `, ${c.plaid} Plaid images` : ""}. New transactions without a logo are compared with these descriptions and matched at ${th} similarity or above.`)}</p>
+    return `<p class="hint">${L(`${c.logos} 张 logo，用在 ${c.keys} 种银行描述上：Brandfetch ${c.brandfetch} 张，你上传的 ${c.upload} 张${c.plaid ? `，Plaid 图片 ${c.plaid} 张` : ""}。${NAMES ? `每张 logo 都从它的描述里总结出商户名。没有 logo 的新交易：和某条描述相似度 ${Math.round(SURE * 100)}% 以上直接配上；否则描述以某个商户名开头就配上；再不行，相似度达到 ${th} 也配上。` : `没有 logo 的新交易会和这些描述比相似度，达到 ${th} 自动配上。`}`,
+      `${c.logos} logos used across ${c.keys} bank descriptions: ${c.brandfetch} from Brandfetch, ${c.upload} uploaded by you${c.plaid ? `, ${c.plaid} Plaid images` : ""}. ${NAMES ? `Each logo gets merchant names summarised from its descriptions. A new transaction without a logo takes a logo at ${Math.round(SURE * 100)}%+ similarity, else when its description starts with a merchant name, else at ${th} similarity.` : `New transactions without a logo are compared with these descriptions and matched at ${th} similarity or above.`}`)}</p>
       <button type="button" class="btn wide" data-llib-open>${L("查看 logo 库和回测", "View the logo library and backtest")}</button>`;
   }
 
@@ -267,7 +395,6 @@
     const letter = esc(String(g.name || g.domain || "?").replace(/^www\./, "")[0] || "?").toUpperCase();
     return `<span class="mp-thumb" style="--s:${size}px"><i>${letter}</i>${srcs[0] ? `<img src="${esc(srcs[0])}" ${srcs.length > 1 ? `data-fallback="${esc(srcs.slice(1).join(" "))}"` : ""} alt="" loading="lazy" referrerpolicy="strict-origin-when-cross-origin" onload="this.parentNode.classList.add('ok')" onerror="dIconFail(this)">` : ""}</span>`;
   }
-  const pct = (x) => `${Math.round(x * 100)}%`;
   let view = "lib", bt = null, filter = "all";
   function libHTML() {
     const L0 = build();
@@ -279,32 +406,46 @@
     return `<div class="seg llib-seg" role="group">${seg}</div>
       <div class="llib-list">${list.map((g) => {
         const descs = [...g.keys].map((k) => L0.keys.get(k)).map((e) => e.orphan ? e.key : [...e.descs][0]);
+        const names = namesOf(L0, g.id);
         return `<div class="llib-row">${thumb(g)}<div class="llib-txt">
           <b>${esc(g.name || [...g.merchants][0] || g.domain || L("上传的图片", "Uploaded image"))}</b>
           <small>${esc(SRC_TXT[g.src]())}${g.domain ? ` · ${esc(g.domain)}` : ""}${g.manual ? ` · ${L("你选的", "your pick")}` : ""} · ${L(`${g.keys.size} 种描述`, `${g.keys.size} description${g.keys.size > 1 ? "s" : ""}`)}</small>
+          ${NAMES && names.length ? `<small class="llib-names">${L("商户名：", "Merchant names: ")}${names.map((n) => `<b>${esc(n.h.join(" "))}</b>`).join(" · ")}</small>` : ""}
           <ul>${descs.map((d) => `<li><code>${esc(d)}</code></li>`).join("")}</ul>
         </div></div>`;
       }).join("") || `<p class="mp-msg">${L("这一类还没有 logo", "No logos of this kind yet")}</p>`}</div>`;
   }
+  const TITLE = {
+    names: () => L("商户名 + 相似度兜底（新）", "Merchant name + similarity fallback (new)"),
+    jaccard: () => L("只看相似度：算法 A（重合 ÷ 合计）", "Similarity only: method A (overlap ÷ union)"),
+    overlap: () => L("只看相似度：算法 B（重合 ÷ 较短一边）", "Similarity only: method B (overlap ÷ shorter side)"),
+  };
   function btHTML() {
     if (!bt) return `<p class="mp-msg">${L("正在回测…", "Running the backtest…")}</p>`;
+    const a = bt[0];
+    const row = (x) => `${x.tp} / ${x.fp} / ${x.fn}，${L("精确率", "precision")} ${pct(x.precision)}，${L("召回率", "recall")} ${pct(x.recall)}，F0.5 ${x.f05.toFixed(3)}`;
+    const nm = bt.find((r) => r.method === "names"), sim = bt.find((r) => r.method === "jaccard");
+    const old = sim?.table.find((x) => Math.abs(x.T - 0.35) < 1e-9);
+    const cmp = nm && old ? `<p class="hint"><b>${L("对比（对 / 错 / 漏）", "Compare (right / wrong / missed)")}</b><br>
+      ${L("之前：只看相似度 35%：", "Before: similarity only at 35%: ")}${row(old)}<br>
+      ${L(`现在：商户名${nm.best.T == null ? "，不兜底" : `，相似度兜底 ${pct(nm.best.T)}`}：`, `Now: merchant name${nm.best.T == null ? ", no fallback" : `, similarity fallback ${pct(nm.best.T)}`}: `)}${row(nm.best)}</p>` : "";
     const sections = bt.map((r) => {
-      const b = r.best;
-      return `<h4>${r.metric === "jaccard" ? L("相似度算法 A：重合 ÷ 合计", "Method A: overlap ÷ union") : L("相似度算法 B：重合 ÷ 较短一边", "Method B: overlap ÷ shorter side")}</h4>
-        <p class="hint">${L(`${r.labelled} 种已有 logo 的描述轮流拿出来，用其余描述去配；其中 ${r.positives} 种的 logo 在别的描述上也用过（应该配上），其余 ${r.labelled - r.positives} 种不应配上。按 F0.5（精确率权重是召回率的 2 倍）选阈值，和最高分相差不到 0.005 的取较大的那个：${pct(b.T)}。`,
+      const b = r.best, names = r.method === "names";
+      return `<h4>${TITLE[r.method]()}</h4>
+        <p class="hint">${names ? L(`顺序：相似度 ${pct(SURE)} 以上直接用 → 描述以某张 logo 的商户名开头（或开头大部分字母一样）→ 相似度达到兜底阈值。每张 logo 的商户名由它的全部描述总结出来（在 logo 库里能看到）。回测时拿掉的那条描述不参与总结。按 F0.5 选兜底阈值：${b.T == null ? "不兜底" : pct(b.T)}。`,
+          `Order: ${pct(SURE)}+ similarity wins → the description starts with a logo's merchant name (or most of its letters) → similarity fallback. Each logo's merchant names are summarised from all its descriptions (see the library); the held-out description is left out. Fallback chosen by F0.5: ${b.T == null ? "none" : pct(b.T)}.`)
+          : L(`${r.labelled} 种已有 logo 的描述轮流拿出来，用其余描述去配；其中 ${r.positives} 种的 logo 在别的描述上也用过（应该配上），其余 ${r.labelled - r.positives} 种不应配上。按 F0.5（精确率权重是召回率的 2 倍）选阈值，和最高分相差不到 0.005 的取较大的那个：${pct(b.T)}。`,
           `${r.labelled} descriptions that already have a logo were each held out and matched against the rest; ${r.positives} share their logo with another description (should match), ${r.labelled - r.positives} don't. Threshold by F0.5 (precision weighted twice recall), taking the higher one when within 0.005 of the best: ${pct(b.T)}.`)}</p>
         <div class="llib-tablewrap"><table class="llib-table">
-          <thead><tr><th>${L("阈值", "Threshold")}</th><th title="${L("配上且对", "Matched, right logo")}">TP</th><th title="${L("配上但不对", "Matched, wrong logo")}">FP</th><th title="${L("该配没配", "Should match, didn't")}">FN</th><th title="${L("不该配也没配", "Correctly left alone")}">TN</th><th>${L("精确率", "Precision")}</th><th>${L("召回率", "Recall")}</th><th>F0.5</th><th>${L("新配上", "New")}</th></tr></thead>
-          <tbody>${r.table.map((x) => `<tr class="${x === b ? "on" : ""}"><td>${pct(x.T)}</td><td>${x.tp}</td><td>${x.fp}${x.fp ? `<small> (${x.wrong}/${x.spurious})</small>` : ""}</td><td>${x.fn}</td><td>${x.tn}</td><td>${pct(x.precision)}</td><td>${pct(x.recall)}</td><td>${x.f05.toFixed(3)}</td><td>${x.newly}</td></tr>`).join("")}</tbody>
-        </table></div>`;
+          <thead><tr><th>${names ? L("兜底", "Fallback") : L("阈值", "Threshold")}</th><th title="${L("配上且对", "Matched, right logo")}">TP</th><th title="${L("配上但不对", "Matched, wrong logo")}">FP</th><th title="${L("该配没配", "Should match, didn't")}">FN</th><th title="${L("不该配也没配", "Correctly left alone")}">TN</th><th>${L("精确率", "Precision")}</th><th>${L("召回率", "Recall")}</th><th>F0.5</th><th>${L("新配上", "New")}</th></tr></thead>
+          <tbody>${r.table.map((x) => `<tr class="${x === b ? "on" : ""}"><td>${x.T == null ? L("不兜底", "none") : pct(x.T)}</td><td>${x.tp}</td><td>${x.fp}${x.fp ? `<small> (${x.wrong}/${x.spurious})</small>` : ""}</td><td>${x.fn}</td><td>${x.tn}</td><td>${pct(x.precision)}</td><td>${pct(x.recall)}</td><td>${x.f05.toFixed(3)}</td><td>${x.newly}</td></tr>`).join("")}</tbody>
+        </table></div>
+        ${r.misses.length ? `<details class="llib-missbox"><summary>${L(`选定设置下认错的 ${r.misses.length} 个`, `${r.misses.length} wrong matches at the chosen setting`)}</summary><ul class="llib-miss">${r.misses.slice(0, 20).map((x) => `<li><code>${esc(x.desc)}</code> → <code>${esc(x.via)}</code> ${esc(x.how)}</li>`).join("")}</ul></details>` : ""}`;
     }).join("");
-    const a = bt[0];
-    const misses = a.rows.filter((r) => r.pred && r.pred !== r.truth && r.score >= a.best.T).slice(0, 12);
-    const now = THRESHOLD == null ? "" : `<p class="hint"><b>${L(`现在用的：算法 ${METRIC === "jaccard" ? "A" : "B"}，阈值 ${pct(THRESHOLD)}`, `In use: method ${METRIC === "jaccard" ? "A" : "B"} at ${pct(THRESHOLD)}`)}</b></p>`;
-    return now + `<p class="hint">${L(`FP 括号里是「认错成别家 / 本不该配」。「新配上」是现在还没有 logo 的 ${a.open} 种描述里，在这个阈值下会被自动配上的数量（没有正确答案，只是数量）。`,
-      `FP in brackets: wrong brand / should not have matched. "New" counts how many of the ${a.open} descriptions that have no logo today would be matched at that threshold (no ground truth, count only).`)}</p>
-      ${sections}
-      ${misses.length ? `<h4>${L("算法 A 在选定阈值下认错的", "Method A's wrong matches at the chosen threshold")}</h4><ul class="llib-miss">${misses.map((r) => `<li><code>${esc(r.desc)}</code> → <code>${esc(r.via)}</code> ${pct(r.score)}</li>`).join("")}</ul>` : ""}`;
+    const now = THRESHOLD == null ? "" : `<p class="hint"><b>${NAMES ? L(`现在用的：商户名，相似度 ${pct(SURE)} 以上直接用，兜底 ${pct(THRESHOLD)}`, `In use: merchant names, ${pct(SURE)}+ similarity wins, fallback ${pct(THRESHOLD)}`) : L(`现在用的：算法 ${METRIC === "jaccard" ? "A" : "B"}，阈值 ${pct(THRESHOLD)}`, `In use: method ${METRIC === "jaccard" ? "A" : "B"} at ${pct(THRESHOLD)}`)}</b></p>`;
+    return now + cmp + `<p class="hint">${L(`FP 括号里是「认错成别家 / 本不该配」。「新配上」是现在还没有 logo 的 ${a.open} 种描述里会被自动配上的数量（没有正确答案，只是数量）。`,
+      `FP in brackets: wrong brand / should not have matched. "New" counts how many of the ${a.open} descriptions that have no logo today would be matched (no ground truth, count only).`)}</p>
+      ${sections}`;
   }
 
   function paint() {
@@ -334,7 +475,7 @@
       const v = e.target.closest("[data-llib-view]");
       if (v) {
         view = v.dataset.llibView; paint();
-        if (view === "bt" && !bt) setTimeout(() => { bt = [backtest({ metric: "jaccard" }), backtest({ metric: "overlap" })]; paint(); }, 30);
+        if (view === "bt" && !bt) setTimeout(() => { bt = [backtest({ method: "names" }), backtest({ method: "jaccard" })]; paint(); }, 30);
         return;
       }
       const f = e.target.closest("[data-llib-filter]");
@@ -366,7 +507,8 @@
 
   window.RT_LOGOLIB = {
     get threshold() { return THRESHOLD; }, metric: METRIC,
-    build, match, suggest, backtest, settingsHTML, open, close,
-    _tokens: tokens, _similarity: similarity,   // 测试用
+    get names() { return NAMES; }, sure: SURE,
+    build, match, suggest, backtest, settingsHTML, open, close, namesOf: (id) => namesOf(build(), id),
+    _tokens: tokens, _similarity: similarity, _nameToks: nameToks,   // 测试用
   };
 })();
