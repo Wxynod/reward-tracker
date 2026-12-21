@@ -19,7 +19,8 @@
 
   // 回测选出来的参数（见设置 → 商户 logo 库 → 回测）
   const METRIC = "jaccard";
-  const THRESHOLD = window.RT_LLIB_T ?? null;   // null = 还没回测，先不自动匹配（RT_LLIB_T 只在预览里用）
+  // 2026-12-21 用 Tom 的 583 种已配 logo 描述回测：40% 时 311 对 / 26 错 / 120 漏，精确率 92%，召回率 72%，F0.5 0.874（最高 0.875 在 30%，但那里错配多一倍）
+  const THRESHOLD = window.RT_LLIB_T ?? 0.4;
 
   // ---------------------------------------------------------------- 分词
   // 「SQ *HANA CAFE 90600 HONGKONG HKG」→ [hana, cafe]：去掉数字、单个字母、付款渠道前缀和地名这类到处都有的词；
@@ -33,7 +34,8 @@
     "ltd", "limited", "co", "inc", "llc", "corp", "company", "the", "and", "of",
     // 付款渠道、币种、内地城市、银行填的占位词（回测里这些词让不相干的商户互相配上）
     "wan", "road", "rd", "street", "alipayhk", "alipay", "wechat", "wechatpay", "weixin", "payme", "sales", "unknown", "na", "nil",
-    "cny", "rmb", "hkd", "usd", "mop", "beijing", "shanghai", "shenzhen", "shenzhenshi", "guangzhou", "guangzhoushi",
+    "cny", "rmb", "hkd", "usd", "mop", "twd", "beijing", "shanghai", "shenzhen", "shenzhenshi", "guangzhou", "guangzhoushi",
+    "beijingshi", "shanghaishi", "hangzhou", "hangzhoushi", "city", "taipei", "taoyuan", "taichung", "kaohsiung", "macau", "macao", "singapore", "tokyo", "osaka", "london",
   ]);
   // 描述里的地址从这里开始（「…27/F, TOWER ONE, TIMES SQUARE…」「SHOP 209 LEVEL 2…」），后面的不算商户名。
   // AlipayHK 的交易都带着支付宝香港自己的办公地址，不去掉的话所有 AlipayHK 商户都长得很像。
@@ -237,8 +239,10 @@
       const f05 = precision + recall ? (1.25 * precision * recall) / (0.25 * precision + recall) : 0;
       return { T, tp, fp, wrong, spurious, fn, tn, precision, recall, f05, newly: open.filter((s) => s >= T).length };
     });
-    // 选 F0.5 最高的阈值（认错 logo 比漏配更糟，所以精确率的权重是召回率的 2 倍）；一样高取较大的阈值
-    const best = table.reduce((a, b) => (b.f05 > a.f05 + 1e-9 || (Math.abs(b.f05 - a.f05) <= 1e-9 && b.T > a.T) ? b : a), table[0]);
+    // 选 F0.5 最高的阈值（认错 logo 比漏配更糟，所以精确率的权重是召回率的 2 倍）；
+    // F0.5 和最高值相差不到 0.005 的算打平，打平取较大的阈值（错配更少）
+    const top = Math.max(...table.map((r) => r.f05));
+    const best = table.filter((r) => r.f05 >= top - 0.005).reduce((a, b) => (b.T > a.T ? b : a));
     return { metric, rows, table, best, labelled: rows.length, positives: rows.filter((r) => r.peers).length, open: open.length };
   }
 
@@ -287,8 +291,8 @@
     const sections = bt.map((r) => {
       const b = r.best;
       return `<h4>${r.metric === "jaccard" ? L("相似度算法 A：重合 ÷ 合计", "Method A: overlap ÷ union") : L("相似度算法 B：重合 ÷ 较短一边", "Method B: overlap ÷ shorter side")}</h4>
-        <p class="hint">${L(`${r.labelled} 种已有 logo 的描述轮流拿出来，用其余描述去配；其中 ${r.positives} 种的 logo 在别的描述上也用过（应该配上），其余 ${r.labelled - r.positives} 种不应配上。按 F0.5（精确率权重是召回率的 2 倍）选出的阈值是 ${pct(b.T)}。`,
-          `${r.labelled} descriptions that already have a logo were each held out and matched against the rest; ${r.positives} share their logo with another description (should match), ${r.labelled - r.positives} don't. Best threshold by F0.5 (precision weighted twice recall): ${pct(b.T)}.`)}</p>
+        <p class="hint">${L(`${r.labelled} 种已有 logo 的描述轮流拿出来，用其余描述去配；其中 ${r.positives} 种的 logo 在别的描述上也用过（应该配上），其余 ${r.labelled - r.positives} 种不应配上。按 F0.5（精确率权重是召回率的 2 倍）选阈值，和最高分相差不到 0.005 的取较大的那个：${pct(b.T)}。`,
+          `${r.labelled} descriptions that already have a logo were each held out and matched against the rest; ${r.positives} share their logo with another description (should match), ${r.labelled - r.positives} don't. Threshold by F0.5 (precision weighted twice recall), taking the higher one when within 0.005 of the best: ${pct(b.T)}.`)}</p>
         <div class="llib-tablewrap"><table class="llib-table">
           <thead><tr><th>${L("阈值", "Threshold")}</th><th title="${L("配上且对", "Matched, right logo")}">TP</th><th title="${L("配上但不对", "Matched, wrong logo")}">FP</th><th title="${L("该配没配", "Should match, didn't")}">FN</th><th title="${L("不该配也没配", "Correctly left alone")}">TN</th><th>${L("精确率", "Precision")}</th><th>${L("召回率", "Recall")}</th><th>F0.5</th><th>${L("新配上", "New")}</th></tr></thead>
           <tbody>${r.table.map((x) => `<tr class="${x === b ? "on" : ""}"><td>${pct(x.T)}</td><td>${x.tp}</td><td>${x.fp}${x.fp ? `<small> (${x.wrong}/${x.spurious})</small>` : ""}</td><td>${x.fn}</td><td>${x.tn}</td><td>${pct(x.precision)}</td><td>${pct(x.recall)}</td><td>${x.f05.toFixed(3)}</td><td>${x.newly}</td></tr>`).join("")}</tbody>
@@ -296,7 +300,8 @@
     }).join("");
     const a = bt[0];
     const misses = a.rows.filter((r) => r.pred && r.pred !== r.truth && r.score >= a.best.T).slice(0, 12);
-    return `<p class="hint">${L(`FP 括号里是「认错成别家 / 本不该配」。「新配上」是现在还没有 logo 的 ${a.open} 种描述里，在这个阈值下会被自动配上的数量（没有正确答案，只是数量）。`,
+    const now = THRESHOLD == null ? "" : `<p class="hint"><b>${L(`现在用的：算法 ${METRIC === "jaccard" ? "A" : "B"}，阈值 ${pct(THRESHOLD)}`, `In use: method ${METRIC === "jaccard" ? "A" : "B"} at ${pct(THRESHOLD)}`)}</b></p>`;
+    return now + `<p class="hint">${L(`FP 括号里是「认错成别家 / 本不该配」。「新配上」是现在还没有 logo 的 ${a.open} 种描述里，在这个阈值下会被自动配上的数量（没有正确答案，只是数量）。`,
       `FP in brackets: wrong brand / should not have matched. "New" counts how many of the ${a.open} descriptions that have no logo today would be matched at that threshold (no ground truth, count only).`)}</p>
       ${sections}
       ${misses.length ? `<h4>${L("算法 A 在选定阈值下认错的", "Method A's wrong matches at the chosen threshold")}</h4><ul class="llib-miss">${misses.map((r) => `<li><code>${esc(r.desc)}</code> → <code>${esc(r.via)}</code> ${pct(r.score)}</li>`).join("")}</ul>` : ""}`;
