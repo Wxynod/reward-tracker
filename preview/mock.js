@@ -220,3 +220,41 @@
     addEventListener("load", () => setTimeout(() => document.querySelector(`.tabs [data-tab="${q.get("tab")}"]`)?.click(), 400));
   }
 })();
+
+// ---------------------------------------------------------------- 模拟 iPhone 顶上的状态栏（只在 preview 里）
+// ?phone=cover：页面画到状态栏底下（Safari，viewport-fit=cover）；?phone=band：主屏幕 App 的实心状态栏（颜色 = theme-color）。
+// 桌面浏览器里 (pointer: coarse) 不成立、safe-area 是 0，所以这里把手机专用的 CSS 规则搬出来直接生效，再画一条假的状态栏。
+(function () {
+  const q = new URLSearchParams(location.search), kind = q.get("phone");
+  if (kind !== "cover" && kind !== "band") return;
+  const H = 59, root = document.documentElement;
+  if (kind === "cover") root.style.setProperty("--sat", H + "px");
+  function unwrapCoarse() {
+    for (const sh of document.styleSheets) {
+      let rules; try { rules = sh.cssRules; } catch { continue; }
+      for (const r of [...rules]) {
+        if (r.media && /pointer:\s*coarse/.test(r.conditionText || r.media.mediaText)) {
+          for (const inner of [...r.cssRules]) { try { sh.insertRule(inner.cssText, sh.cssRules.length); } catch { /* ignore */ } }
+        }
+      }
+    }
+  }
+  function bar() {
+    const dark = root.dataset.theme === "dark";
+    const fg = dark ? "#fff" : "#000";
+    const meta = document.querySelector('meta[name="theme-color"]');
+    const el = document.createElement("div");
+    el.style.cssText = `position:fixed;z-index:100000;left:0;right:0;top:0;height:${H}px;pointer-events:none;display:flex;align-items:center;justify-content:space-between;padding:6px 32px 0 46px;box-sizing:border-box;font:600 17px -apple-system,system-ui,sans-serif;color:${fg};` +
+      (kind === "band" ? `background:${meta ? meta.content : "#fff"};` : "");
+    el.innerHTML = `<span>16:26</span><span style="display:flex;gap:6px;align-items:center"><svg width="18" height="12" viewBox="0 0 18 12" fill="${fg}"><rect x="0" y="8" width="3" height="4" rx="1"/><rect x="5" y="5" width="3" height="7" rx="1"/><rect x="10" y="2.5" width="3" height="9.5" rx="1"/><rect x="15" y="0" width="3" height="12" rx="1"/></svg><svg width="17" height="12" viewBox="0 0 17 12" fill="${fg}"><path d="M8.5 2.2c2.4 0 4.6.9 6.3 2.5l1.2-1.2A10.6 10.6 0 0 0 8.5.5 10.6 10.6 0 0 0 1 3.5l1.2 1.2A9 9 0 0 1 8.5 2.2Zm0 3.4c1.5 0 2.9.6 4 1.5l1.2-1.2a7.3 7.3 0 0 0-10.4 0l1.2 1.2c1.1-.9 2.5-1.5 4-1.5Zm0 3.4c.7 0 1.3.3 1.8.7L8.5 11.5 6.7 9.7c.5-.4 1.1-.7 1.8-.7Z"/></svg><span style="display:inline-flex;align-items:center;justify-content:center;width:27px;height:13px;border-radius:4px;background:${fg};color:${dark ? "#000" : "#fff"};font-size:10.5px;font-weight:700">91</span></span>`;
+    document.body.appendChild(el);
+    if (kind === "band") {
+      // 实心状态栏下面才是页面：整页往下挪一条状态栏的高度（固定在顶上的背景图案、吸顶标签栏也一样）
+      document.body.style.marginTop = H + "px";
+      const st = document.createElement("style");
+      st.textContent = `body::before { top: ${H}px !important; } .tabs { top: ${H}px !important; }`;
+      document.head.appendChild(st);
+    }
+  }
+  window.addEventListener("load", () => { unwrapCoarse(); bar(); });
+})();

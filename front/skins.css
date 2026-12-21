@@ -19,6 +19,14 @@ html[data-skin] :where(.card, .an-card, .wk-card, .program, .ad-sec) :where(.car
 html[data-skin] :is(.login-card, .settings, .picker, .csel-pop, #an-tip, .wk-arch, .msel-menu, #ign-pop) { background: var(--pop); }
 @media (max-width: 640px) and (pointer: coarse) {
   html[data-skin] .tabs { background: color-mix(in srgb, var(--paper) 92%, transparent); }
+  /* 手机顶上的状态栏：图案在最上面一小段里淡进主题的顶色（--sk-bar，也是 theme-color），
+     状态栏是实心色块时（主屏幕 App）两者接得上，不会把花枝、网格一刀切断；
+     页面画到状态栏底下时（viewport-fit=cover），状态栏里是同色的柔和过渡，时间和电量也看得清 */
+  html[data-skin] body::before {
+    background:
+      linear-gradient(180deg, var(--sk-bar) 0, color-mix(in srgb, var(--sk-bar) 55%, transparent) calc(var(--sat, env(safe-area-inset-top, 0px)) + 10px), transparent calc(var(--sat, env(safe-area-inset-top, 0px)) + 64px)) 0 0 / 100% calc(var(--sat, env(safe-area-inset-top, 0px)) + 64px) no-repeat,
+      var(--sk-art);
+  }
 }
 /* 交易列表本来直接写在页面上，有背景主题时给它也垫一层半透明卡片 */
 html[data-skin] #txn-list:not(:empty) {
@@ -57,6 +65,7 @@ html[data-skin] #txn-list:not(:empty) {
 html[data-skin="inkwash"] {
   color-scheme: light;
   background-color: #f2eee4;
+  --sk-bar: #f2eee4;
   --paper: #f4f0e7;
   --ink: #1b1a17;
   --muted: #514c45;
@@ -123,6 +132,7 @@ html[data-skin="inkwash"] .masthead { border-bottom: 2px solid var(--ink); }
 html[data-skin="haze"] {
   color-scheme: light;
   background-color: #f4f1f8;
+  --sk-bar: #f4f1f8;
   --paper: #f7f5fb;
   --ink: #221f33;
   --muted: #58546b;
@@ -196,6 +206,7 @@ html[data-skin="haze"] .btn.primary { background: linear-gradient(135deg, #c0345
 html[data-skin="blueprint"] {
   color-scheme: light;
   background-color: #edf3f9;
+  --sk-bar: #edf3f9;
   --paper: #f1f6fb;
   --ink: #0e2645;
   --muted: #3d5069;
@@ -271,6 +282,7 @@ html[data-skin="blueprint"] .rewards-head h2 { font-family: var(--font-mono); te
 html[data-skin="bauhaus"] {
   color-scheme: light;
   background-color: #f1eadb;
+  --sk-bar: #f1eadb;
   --paper: #f4eee2;
   --ink: #141312;
   --muted: #57524a;
@@ -350,6 +362,7 @@ html[data-skin="bauhaus"] .tabs .tab-ink { height: 4px; border-radius: 0; backgr
 html[data-skin="sakura"] {
   color-scheme: light;
   background-color: #fcf2f3;
+  --sk-bar: #fcf2f3;
   --paper: #fcf4f5;
   --ink: #2e2125;
   --muted: #5c4650;
@@ -419,6 +432,7 @@ html[data-skin="sakura"] .masthead { border-bottom-color: #d9a4b2; }
 html[data-skin="aurora"] {
   color-scheme: dark;
   background-color: #070b18;
+  --sk-bar: #0b1631;
   --paper: #0b1226;
   --ink: #e9eef8;
   --muted: #bfc8dc;
@@ -490,6 +504,7 @@ html[data-skin="aurora"] .masthead { border-bottom-color: rgb(160 190 255 / .3);
 html[data-skin="neon"] {
   color-scheme: dark;
   background-color: #10041c;
+  --sk-bar: #10041c;
   --paper: #170826;
   --ink: #fbf4ff;
   --muted: #dcc8ee;
@@ -563,6 +578,7 @@ html[data-skin="neon"] .tabs .tab-ink { box-shadow: 0 0 10px var(--seal); }
 html[data-skin="deco"] {
   color-scheme: dark;
   background-color: #0e0d0b;
+  --sk-bar: #0e0d0b;
   --paper: #12100c;
   --ink: #f2e9d3;
   --muted: #b5a98c;
@@ -635,6 +651,7 @@ html[data-skin="deco"] .rewards-head h2 { letter-spacing: .16em; text-transform:
 html[data-skin="abyss"] {
   color-scheme: dark;
   background-color: #06293a;
+  --sk-bar: #06293a;
   --paper: #05202d;
   --ink: #e6f7fb;
   --muted: #aed0db;
@@ -704,6 +721,7 @@ html[data-skin="abyss"] .masthead { border-bottom-color: rgb(143 233 255 / .35);
 html[data-skin="phosphor"] {
   color-scheme: dark;
   background-color: #040805;
+  --sk-bar: #040805;
   --paper: #06100a;
   --ink: #c8f7d2;
   --muted: #82b190;

@@ -1263,7 +1263,7 @@ html, body { overflow-x: clip; }
 
 @media (max-width: 560px) {
   main { padding: 12px 14px 80px; }
-  .masthead { padding: calc(32px + env(safe-area-inset-top, 0px)) 14px 12px; gap: 10px; }
+  .masthead { padding: calc(32px + var(--sat, env(safe-area-inset-top, 0px))) 14px 12px; gap: 10px; }
   .actions { width: 100%; flex-wrap: nowrap; }
   .actions .btn { padding: 6px 12px; white-space: nowrap; }
   #btn-refresh { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
@@ -3255,3 +3255,24 @@ html[data-theme="dark"] .mp-thumb img { filter: brightness(.94); }
 .llib-table th { color: var(--muted); font-weight: 600; }
 .llib-table td small { color: var(--muted); }
 .llib-table tr.on td { background: color-mix(in srgb, var(--seal) 10%, transparent); font-weight: 600; }
+
+/* ---------------------------------------------------------------- 手机顶上的状态栏
+   viewport-fit=cover：页面（包括背景主题的图案）一直画到状态栏底下，不再是一条单独的色块。
+   往下翻以后，状态栏那一条换成和吸顶标签栏一样的毛玻璃，内容滑到时间、电量底下也不乱；
+   横屏时左右让开刘海；手机上满屏的面板（账单日历、周报）顶部让开状态栏。
+   --sat 平时不设，等于 env(safe-area-inset-top)；preview 的 ?phone= 用它模拟 iPhone 的状态栏高度。 */
+body { padding-left: env(safe-area-inset-left, 0px); padding-right: env(safe-area-inset-right, 0px); }
+@media (max-width: 640px) and (pointer: coarse) {
+  .tabs { top: var(--sat, env(safe-area-inset-top, 0px)); }
+  body::after {
+    content: ""; position: fixed; z-index: 26; top: 0; left: 0; right: 0; height: var(--sat, env(safe-area-inset-top, 0px));
+    pointer-events: none; background-color: transparent; transition: background-color .2s ease;
+  }
+  html.sb-under body::after {
+    background-color: color-mix(in srgb, var(--paper) 86%, transparent);
+    -webkit-backdrop-filter: saturate(1.4) blur(14px); backdrop-filter: saturate(1.4) blur(14px);
+  }
+}
+@media (max-width: 640px) {
+  #bill-cal .d-panel.cal-panel, #weekly .d-panel.wk-panel { padding-top: var(--sat, env(safe-area-inset-top, 0px)); }
+}

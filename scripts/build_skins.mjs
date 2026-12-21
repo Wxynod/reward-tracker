@@ -139,6 +139,14 @@ html[data-skin] :where(.card, .an-card, .wk-card, .program, .ad-sec) :where(.car
 html[data-skin] :is(.login-card, .settings, .picker, .csel-pop, #an-tip, .wk-arch, .msel-menu, #ign-pop) { background: var(--pop); }
 @media (max-width: 640px) and (pointer: coarse) {
   html[data-skin] .tabs { background: color-mix(in srgb, var(--paper) ${Math.round(TAB_PAPER * 100)}%, transparent); }
+  /* 手机顶上的状态栏：图案在最上面一小段里淡进主题的顶色（--sk-bar，也是 theme-color），
+     状态栏是实心色块时（主屏幕 App）两者接得上，不会把花枝、网格一刀切断；
+     页面画到状态栏底下时（viewport-fit=cover），状态栏里是同色的柔和过渡，时间和电量也看得清 */
+  html[data-skin] body::before {
+    background:
+      linear-gradient(180deg, var(--sk-bar) 0, color-mix(in srgb, var(--sk-bar) 55%, transparent) calc(var(--sat, env(safe-area-inset-top, 0px)) + 10px), transparent calc(var(--sat, env(safe-area-inset-top, 0px)) + 64px)) 0 0 / 100% calc(var(--sat, env(safe-area-inset-top, 0px)) + 64px) no-repeat,
+      var(--sk-art);
+  }
 }
 /* 交易列表本来直接写在页面上，有背景主题时给它也垫一层半透明卡片 */
 html[data-skin] #txn-list:not(:empty) {
@@ -178,15 +186,15 @@ for (const { s, v } of all) {
   const own = derive(s);
   const art = [...s.art.map((l) => noFixed(l.css)), s.baseCss].join(",\n    ");
   out += `\n/* ================================================ ${s.mode === "light" ? "白天" : "夜间"} · ${s.zh}（${s.en}）：${s.note} */\n`;
-  out += `${sel(s.id)} {\n  color-scheme: ${s.mode};\n  background-color: ${s.base[0]};\n`;
+  out += `${sel(s.id)} {\n  color-scheme: ${s.mode};\n  background-color: ${s.base[0]};\n  --sk-bar: ${s.bar || s.base[0]};\n`;
   for (const [k, val] of Object.entries(own)) out += `  ${k}: ${val};\n`;
   out += `  --sk-art:\n    ${art};\n}\n`;
   if (s.css) out += prefix(s.id, s.css.trim().replace(/\n\s+/g, "\n")).replace(/\}(?!\n)/g, "}\n") + "\n";
 }
 fs.writeFileSync(path.join(ROOT, "front/skins.css"), out);
 
-// theme.js 用的清单（id、名字、模式、预览色、地址栏颜色）
-const list = SKINS.map((s) => ({ id: s.id, mode: s.mode, zh: s.zh, en: s.en, paper: s.base[0], swatch: [s.base[0], s.pal.card, s.pal.seal, s.pal.jade, s.pal.ink] }));
+// theme.js 用的清单（id、名字、模式、预览色、地址栏 / 状态栏颜色 = 页面顶上的颜色）
+const list = SKINS.map((s) => ({ id: s.id, mode: s.mode, zh: s.zh, en: s.en, paper: s.bar || s.base[0], swatch: [s.base[0], s.pal.card, s.pal.seal, s.pal.jade, s.pal.ink] }));
 fs.writeFileSync(path.join(ROOT, "front/skins.js"),
   `// 由 scripts/build_skins.mjs 生成：背景主题清单，theme.js 用它画选择器和设置地址栏颜色\nwindow.RT_SKINS = ${JSON.stringify(list)};\n`);
 console.log(`写出 front/skins.css（${(out.length / 1024).toFixed(1)} KB）和 front/skins.js`);

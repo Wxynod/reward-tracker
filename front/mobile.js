@@ -32,6 +32,11 @@
   if (window.IntersectionObserver) {
     new IntersectionObserver(([e]) => nav.classList.toggle("stuck", !e.isIntersecting && e.boundingClientRect.top < 0)).observe(sentinel);
   }
+  // 状态栏那一条：一往下翻就换成毛玻璃（style.css「手机顶上的状态栏」），翻回最顶上又变透明，露出主题图案
+  let sbRaf = 0;
+  const sbSync = () => { sbRaf = 0; document.documentElement.classList.toggle("sb-under", window.scrollY > 2); };
+  window.addEventListener("scroll", () => { if (!sbRaf) sbRaf = requestAnimationFrame(sbSync); }, { passive: true });
+  sbSync();
 
   // ---------------------------------------------------------------- 下拉同步的小圆圈
   const ptr = document.createElement("div");

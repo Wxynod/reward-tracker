@@ -169,6 +169,7 @@ export const SKINS = [
     id: "aurora", mode: "dark", zh: "极光", en: "Aurora",
     note: "深蓝夜空，绿、青、紫三条极光，稀疏的星点",
     base: ["#070b18", "#0b1631"],
+    bar: "#0b1631", // 页面最上面是 #0b1631（渐变的起点），状态栏用这个颜色才接得上
     baseCss: "linear-gradient(180deg, #0b1631 0%, #070b18 70%)",
     art: [
       { css: `${svg(`<g fill='#ffffff'>
