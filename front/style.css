@@ -3121,6 +3121,7 @@ button.d-icon:hover .d-icon-edit { transform: scale(1.08); }
 .mp-txt b { display: block; font-size: 14px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mp-txt small { display: block; margin-top: 2px; color: var(--muted); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mp-tag { white-space: nowrap; }
+.mp-txt small.mp-all { white-space: normal; overflow-wrap: anywhere; }
 .mp-tag.t-plaid, .mp-tag.t-table, .mp-tag.t-plaid-site, .mp-tag.t-url { color: var(--jade); }
 .mp-radio {
   width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center;

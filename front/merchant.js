@@ -150,10 +150,10 @@
   function optRow(c, group) {
     const id = `${group}:${idOf(c)}`;
     const title = c.name || c.domain || L("Plaid 提供的 logo", "Logo from Plaid");
-    const sub = c.sub || (c.domain && c.name ? c.domain : "");
+    const sub = c.domain && c.name && !c.sub ? c.domain : "";
     return `<button type="button" class="mp-opt${sel === id ? " on" : ""}" role="radio" aria-checked="${sel === id}" data-pick="${esc(id)}">
         ${thumb(c)}
-        <span class="mp-txt"><b>${esc(title)}</b><small>${sub ? `${esc(sub)} · ` : ""}<span class="mp-tag t-${esc(c.via)}">${esc(tagText(c))}</span></small></span>
+        <span class="mp-txt"><b>${esc(title)}</b>${c.sub ? `<small class="mp-all">${esc(c.sub)}</small>` : ""}<small>${sub ? `${esc(sub)} · ` : ""}<span class="mp-tag t-${esc(c.via)}">${esc(tagText(c))}</span></small></span>
         <span class="mp-radio">${ICO.check}</span>
       </button>`;
   }
@@ -168,7 +168,7 @@
     } else {
       icon = thumb({ domain: s.d, img: s.img, name: s.name }, 56);
       name = s.name || s.d || "";
-      note = s.d ? s.d : L("已从中间裁成正方形", "Cropped to a centred square");
+      note = s.d ? s.d : sel === "img" || sel === "paste" ? L("已从中间裁成正方形", "Cropped to a centred square") : L("图片", "Image");
     }
     const adj = (sel === "img" || sel === "paste") && srcOf[sel]
       ? `<button type="button" class="btn ghost mp-adjust" data-mp-adjust>${L("调整范围", "Adjust")}</button>` : "";
