@@ -3,6 +3,7 @@
 <title>phone preview</title>
 <style>body{margin:0;background:#888;display:flex;gap:16px;padding:16px;align-items:flex-start}iframe{border:0;background:#fff;flex:none}</style>
 <!-- 预览用：把 index.html 装进手机宽度的框里（?w=390&h=844 可改），其余参数原样传给 index.html -->
+<body>
 <script>
 const q = new URLSearchParams(location.search);
 const w = +(q.get("w") || 390), h = +(q.get("h") || 844);
