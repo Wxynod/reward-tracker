@@ -10,7 +10,7 @@
   const evKey = (e) => `${e.a.id}|${e.kind}|${e.date}`;
   const md = (s) => `${+s.slice(5, 7)}/${+s.slice(8, 10)}`;
 
-  const ui = { ym: todayLocal().slice(0, 7), sel: null };
+  const ui = { ym: todayLocal().slice(0, 7), sel: null, dueTo: todayLocal(), dueOpen: false };
 
   const KIND = { close: ["账", "出账日"], due: ["还", "还款日"], fee: ["年", "年费日"] };
 
@@ -48,7 +48,7 @@
         // 之后各期的还款日：出账日 + 上期的间隔（预计）；上期及以前的用真实还款日，不再推算
         if (offset != null && c > addDays(L.last_statement_issue_date, 3)) {
           const d = addDays(c, offset);
-          if (d >= from && d <= to) out.push({ date: d, kind: "due", a, est: true, info: null });
+          if (d >= from && d <= to) out.push({ date: d, kind: "due", a, est: true, info: null, close: c });
         }
         if (++m > 12) { m = 1; y++; }
       }
@@ -103,7 +103,7 @@
       const out = d.slice(0, 7) !== ui.ym, isToday = d === t0, past = d < t0;
       const hasDue = list.some((e) => e.kind === "due"), hasClose = list.some((e) => e.kind === "close"), hasFee = list.some((e) => e.kind === "fee");
       const urgent = list.some((e) => e.kind === "due" && !e.est && e.info && ["urgent", "overdue"].includes(e.info.level));
-      html += `<button class="cal-day${out ? " out" : ""}${isToday ? " today" : ""}${past ? " past" : ""}${ui.sel === d ? " sel" : ""}${hasDue ? " has-due" : ""}${hasClose ? " has-close" : ""}${hasFee ? " has-fee" : ""}${urgent ? " urgent" : ""}" data-day="${d}" aria-label="${+d.slice(5, 7)}月${+d.slice(8)}日${list.length ? `，${list.length} 个事项` : ""}">
+      html += `<button class="cal-day${out ? " out" : ""}${d >= t0 && d <= ui.dueTo ? " in-due" : ""}${d === ui.dueTo ? " due-end" : ""}${isToday ? " today" : ""}${past ? " past" : ""}${ui.sel === d ? " sel" : ""}${hasDue ? " has-due" : ""}${hasClose ? " has-close" : ""}${hasFee ? " has-fee" : ""}${urgent ? " urgent" : ""}" data-day="${d}" aria-label="${+d.slice(5, 7)}月${+d.slice(8)}日${list.length ? `，${list.length} 个事项` : ""}">
         <span class="num">${+d.slice(8)}</span>
         ${list.length ? `<span class="evs">${list.slice(0, narrow() ? 2 : 3).map((e) => `<span class="ev ${e.kind}${e.est ? " est" : ""}" data-ev="${esc(evKey(e))}" title="${esc(cardName(e.a))} · ${KIND[e.kind][1]}${e.est ? "（预计）" : ""}">${RT_CARDS.face(e.a, "xs")}<i>${KIND[e.kind][0]}</i></span>`).join("")}${list.length > (narrow() ? 2 : 3) ? `<span class="more">+${list.length - (narrow() ? 2 : 3)}</span>` : ""}</span>` : ""}
       </button>`;
@@ -182,6 +182,131 @@
       ${nf ? `<span><i class="dot fee"></i>下个年费 <b>${esc(cardName(nf.a))}</b> ${md(nf.date)} · ${esc(moneyText(nf.info.amount, nf.info.txn))}</span>` : ""}
       ${nd ? `<span><i class="dot due"></i>下个还款 <b>${esc(cardName(nd.a))}</b> ${md(nd.date)}${nd.info?.minimum_payment_amount != null ? ` · 最低 ${esc(moneyText(nd.info.minimum_payment_amount, nd.info))}` : ""}</span>` : ""}
     </div>`;
+  }
+
+  // ------------------------------------------------------------ 截至某天应还（Charges due before）
+  // 从今天到所选日期（两头都算）之间所有还款日要扣的钱，按币种分开加总，方便提前在卡上留够 autopay 的钱。
+  // · 已出账：Liabilities 给的当期还款日，金额 = 账单金额 − 已还 − 已入账的返现 / 退款（同账户详情的「剩余应还」）。
+  //   还款日已过但还没还清的也算进去（autopay 可能扣款失败）。
+  // · 预计：之后各期的还款日（按间隔推算）。账单已出、银行数据还没更新的，按那一期的消费加总；
+  //   本期还在刷的，按到今天为止已刷的金额（还会变）；还没开始的账期金额未知，只计个数。
+  const CUR_ORDER = ["HKD", "USD"];
+  const num = (v) => Math.abs(v).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const curText = (v, cur) => `${v < -0.004 ? "−" : ""}${cur === "HKD" ? "HK$" : cur === "USD" ? "US$" : cur === "CNY" ? "CN¥" : cur + " "}${num(v)}`;
+  const curName = (cur) => ({ HKD: L("港币", "HKD"), USD: L("美元", "USD"), CNY: L("人民币", "CNY") }[cur] || cur);
+  const L = (zh, en) => RT_UTIL.L(zh, en);
+
+  function chargesDue(to) {
+    const t0 = todayLocal();
+    const rows = [];
+    for (const a of creditAccounts()) {
+      const cur = a.orig_currency || "USD";
+      const d = dueInfo(a);
+      // dueInfo 的金额：有当日汇率的港卡 / 人民币卡是原币；否则是美元，换回原币
+      const nat = (v) => (d?.nativeAmounts || !a.orig_currency ? v : v * FX_PER_USD[cur]);
+      if (d && d.next_payment_due_date <= to) {
+        const date = d.next_payment_due_date;
+        const left = d.nothing ? 0 : d.remaining;
+        let status = d.nothing ? "nothing" : left <= 0.004 ? "paid" : date < t0 ? "overdue" : d.pay.amount > 0.004 ? "part" : "open";
+        if (date >= t0 || status === "overdue") rows.push({ a, cur, date, est: false, status, amount: nat(left), stmt: nat(d.owed) });
+      }
+      for (const e of events(t0, to)) {
+        if (e.a.id !== a.id || e.kind !== "due" || !e.est || !e.close) continue;
+        const prev = lastClosing(a.id, addDays(e.close, -1));
+        if (prev >= t0) { rows.push({ a, cur, date: e.date, est: true, status: "future", amount: null, close: e.close }); continue; }
+        const end = e.close < t0 ? e.close : t0;
+        let sum = 0;
+        for (const t of state.txns) {
+          if (t.account_id !== a.id || t.date <= prev || t.date > e.close || isCardPayment(t)) continue;
+          sum += a.orig_currency ? (t.orig_amount ?? t.amount) : t.amount;
+        }
+        rows.push({ a, cur, date: e.date, est: true, status: e.close <= t0 ? "closed" : "cycle", amount: Math.max(0, sum), close: e.close, through: end });
+      }
+    }
+    rows.sort((x, y) => (x.date < y.date ? -1 : x.date > y.date ? 1 : x.cur < y.cur ? -1 : 1));
+    const tot = {};
+    const bucket = (cur) => (tot[cur] ||= { cur, sure: 0, est: 0, unknown: 0, n: 0 });
+    CUR_ORDER.forEach(bucket);
+    for (const r of rows) {
+      const b = bucket(r.cur);
+      if (r.status === "future") { b.unknown++; continue; }
+      if (r.status === "paid" || r.status === "nothing") continue;
+      if (r.amount > 0.004) b.n++;
+      if (r.est) b.est += r.amount; else b.sure += r.amount;
+    }
+    const order = Object.keys(tot).sort((x, y) => (CUR_ORDER.indexOf(x) + 1 || 9) - (CUR_ORDER.indexOf(y) + 1 || 9));
+    return { rows, totals: order.map((c) => tot[c]).filter((b) => CUR_ORDER.includes(b.cur) || b.sure || b.est || b.unknown) };
+  }
+
+  const DUE_QUICK = [[0, () => L("今天", "Today")], [7, () => L("7 天", "7 days")], [14, () => L("14 天", "14 days")], [30, () => L("30 天", "30 days")]];
+  function dueRowTag(r) {
+    switch (r.status) {
+      case "open": return L("已出账", "Billed");
+      case "part": return L("已还部分", "Part paid");
+      case "overdue": return L("已过还款日", "Past due");
+      case "paid": return L("已还清", "Paid");
+      case "nothing": return L("无需还款", "Nothing due");
+      case "closed": return L("预计 · 账单已出", "Est. · billed");
+      case "cycle": return L(`预计 · ${md(r.close)} 出账`, `Est. · closes ${md(r.close)}`);
+      default: return L("预计 · 账期未开始", "Est. · not started");
+    }
+  }
+  function dueBar() {
+    const t0 = todayLocal();
+    if (!ui.dueTo || ui.dueTo < t0) ui.dueTo = t0;
+    const to = ui.dueTo;
+    const { rows, totals } = chargesDue(to);
+    const days = diff(t0, to);
+    const counted = rows.filter((r) => r.amount > 0.004 && r.status !== "paid" && r.status !== "nothing").length;
+    const totalHTML = totals.map((b) => {
+      const sum = b.sure + b.est;
+      const sub = b.est > 0.004 && b.sure > 0.004
+        ? L(`已出账 ${curText(b.sure, b.cur)} · 预计 ${curText(b.est, b.cur)}`, `Billed ${curText(b.sure, b.cur)} · est. ${curText(b.est, b.cur)}`)
+        : b.est > 0.004 ? L("全部为预计", "All estimated")
+        : b.sure > 0.004 ? L(`${b.n} 张卡 · 已出账`, `${b.n} card${b.n === 1 ? "" : "s"} · billed`)
+        : L("没有要还的", "Nothing due");
+      const more = b.unknown ? L(` · 另有 ${b.unknown} 期金额未知`, ` · ${b.unknown} more unknown`) : "";
+      return `<div class="db-cur${sum > 0.004 ? "" : " zero"}">
+        <small>${esc(curName(b.cur))}</small>
+        <b>${b.est > 0.004 ? `<i class="db-approx">${L("约", "≈")}</i>` : ""}${esc(curText(sum, b.cur))}</b>
+        <span class="db-sub">${esc(sub + more)}</span>
+      </div>`;
+    }).join("");
+    const rowHTML = rows.map((r) => {
+      const off = r.status === "paid" || r.status === "nothing";
+      const amt = r.amount == null ? "—" : off ? curText(0, r.cur) : curText(r.amount, r.cur);
+      return `<button type="button" class="db-row${r.est ? " est" : ""}${off ? " off" : ""}${r.status === "overdue" ? " overdue" : ""}" data-ev="${esc(`${r.a.id}|due|${r.date}`)}" data-date="${r.date}">
+        <span class="db-face">${RT_CARDS.face(r.a, "xs")}</span>
+        <span class="db-mid"><b>${esc(cardName(r.a))}</b><small>${md(r.date)} · <span class="db-tag">${esc(dueRowTag(r))}</span></small></span>
+        <span class="db-amt">${esc(amt)}${r.status === "cycle" ? `<small>${L("至今已刷", "so far")}</small>` : r.status === "part" ? `<small>${L(`账单 ${curText(r.stmt, r.cur)}`, `of ${curText(r.stmt, r.cur)}`)}</small>` : ""}</span>
+      </button>`;
+    }).join("");
+    const quick = DUE_QUICK.map(([n, lab]) => `<button type="button" data-due-days="${n}" class="${days === n ? "on" : ""}">${esc(lab())}</button>`).join("");
+    const when = days === 0 ? L("今天", "today") : L(`${days} 天内`, `next ${days} day${days === 1 ? "" : "s"}`);
+    return `<section class="due-by${ui.dueOpen ? " open" : ""}" aria-label="${esc(L("截至所选日期应还", "Charges due before"))}">
+      <div class="db-ctl">
+        <label class="db-pick"><span>${L("截至", "Charges due before")}</span><input type="date" data-due-to value="${to}" min="${t0}" aria-label="${esc(L("截至日期", "Due before"))}"><span>${L("应还", "")}</span></label>
+        <div class="seg db-quick" role="group" aria-label="${esc(L("快速选择", "Quick range"))}">${quick}</div>
+      </div>
+      <div class="db-totals">${totalHTML}</div>
+      <button type="button" class="db-more" data-due-toggle aria-expanded="${ui.dueOpen}" ${rows.length ? "" : "disabled"}>
+        <span>${rows.length ? L(`${counted} 笔 · 明细`, `${counted} due · details`) : L(`${when}没有还款日`, `No due dates ${when}`)}</span>
+        ${rows.length ? `<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>` : ""}
+      </button>
+      ${ui.dueOpen && rows.length ? `<div class="db-list">${rowHTML}<p class="db-note">${L("含所选当天。已出账 = 账单金额减去已还和已入账的返现、退款；预计 = 按上期间隔推算，金额是那一期的消费，以银行账单为准。", "Includes the selected day. Billed = statement balance minus payments and posted credits. Estimates use the usual gap after closing and that cycle's spending; your bank statement is what counts.")}</p></div>` : ""}
+    </section>`;
+  }
+  // 只重画这一块和日历上的区间底色，不动日历和右侧列表（保留滚动位置）
+  function paintDue(el) {
+    const box = el.querySelector(".due-by");
+    if (!box) return;
+    box.outerHTML = dueBar();
+    const t0 = todayLocal();
+    el.querySelectorAll(".cal-day[data-day]").forEach((c) => {
+      const d = c.dataset.day;
+      c.classList.toggle("in-due", d >= t0 && d <= ui.dueTo);
+      c.classList.toggle("due-end", d === ui.dueTo);
+    });
   }
 
   // 账户页顶部的三张小卡：下个还款 / 下个出账 / 下个年费。点一下打开日历并选中那天
@@ -263,6 +388,18 @@
         return paint();
       }
       if (e.target.closest("[data-cal-clear]")) { ui.sel = null; return paint(); }
+      const q = e.target.closest("[data-due-days]");
+      if (q) { ui.dueTo = addDays(todayLocal(), +q.dataset.dueDays); return paintDue(el); }
+      if (e.target.closest("[data-due-toggle]")) { ui.dueOpen = !ui.dueOpen; paintDue(el); el.querySelector("[data-due-toggle]")?.focus({ preventScroll: true }); return; }
+      const dr = e.target.closest(".db-row");
+      if (dr) {
+        const date = dr.dataset.date;
+        if (date.slice(0, 7) !== ui.ym && !el.querySelector(`.cal-day[data-day="${date}"]`)) { ui.ym = date.slice(0, 7); ui.sel = null; paint(); }
+        highlightEvent(el, dr.dataset.ev, date);
+        const item = el.querySelector(`.ag-item[data-ev="${CSS.escape(dr.dataset.ev)}"]`);
+        if (item) { if (narrow()) centerInStrip(item); else item.scrollIntoView({ block: "nearest", behavior: "smooth" }); }
+        return;
+      }
       const day = e.target.closest("[data-day]");
       if (day) {
         ui.sel = ui.sel === day.dataset.day ? null : day.dataset.day;
@@ -283,10 +420,16 @@
         if (narrow()) centerInStrip(el.querySelector(`.ag-item[data-ev="${CSS.escape(it.dataset.ev)}"]`));
       }
     });
+    el.addEventListener("change", (e) => {
+      const inp = e.target.closest("[data-due-to]");
+      if (!inp || !/^\d{4}-\d{2}-\d{2}$/.test(inp.value)) return;
+      ui.dueTo = inp.value < todayLocal() ? todayLocal() : inp.value;
+      paintDue(el);
+    });
     // 电脑：鼠标悬停联动
     el.addEventListener("pointerover", (e) => {
       if (e.pointerType === "touch") return;
-      const it = e.target.closest(".ag-item");
+      const it = e.target.closest(".ag-item, .db-row");
       if (it) return highlightEvent(el, it.dataset.ev, it.dataset.date);
       const day = e.target.closest(".cal-day");
       if (day && el.querySelector(`.ag-item[data-date="${day.dataset.day}"]`)) return highlightDay(el, day.dataset.day);
@@ -294,7 +437,7 @@
     el.addEventListener("pointerleave", () => clearHL(el));
     el.addEventListener("pointerout", (e) => {
       if (e.pointerType === "touch") return;
-      if (!e.relatedTarget || !e.relatedTarget.closest?.(".ag-item, .cal-day")) clearHL(el);
+      if (!e.relatedTarget || !e.relatedTarget.closest?.(".ag-item, .db-row, .cal-day")) clearHL(el);
     });
     // 手机：左右滑动切月
     let x0 = null;
@@ -326,6 +469,7 @@
         <button class="d-btn close" data-cal-close aria-label="关闭"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
       </header>
       ${summary()}
+      ${dueBar()}
       <div class="cal-wrapx">
         <div class="cal-left">
           <div class="cal-grid">${g.html}</div>
@@ -347,6 +491,7 @@
     el.hidden = false;
     const d = typeof date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(date) ? date : null;
     ui.ym = (d || todayLocal()).slice(0, 7); ui.sel = d;
+    ui.dueTo = todayLocal(); ui.dueOpen = false;
     try { paint(); }
     catch (err) { el.hidden = true; toast(`日历打不开：${err.message}`); console.error(err); return; }
     document.documentElement.classList.add("d-lock");

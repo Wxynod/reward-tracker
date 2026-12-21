@@ -42,6 +42,19 @@
       credit("bril", "Marriott Bonvoy Brilliant", "Marriott Bonvoy Brilliant American Express Card", "3006", 129.04, 15000, 3, 29.04),
     ] },
   ];
+  // 香港卡（港币）：看账单日历里「截至某天应还」的港币合计
+  const hk = (id, name, official, mask, bal, limit, due, stmt, issued) => {
+    const a = credit(id, name, official, mask, bal, limit, due, stmt);
+    a.currency = "HKD";
+    Object.assign(a.liability, { last_statement_issue_date: day(issued), minimum_payment_amount: Math.round(stmt * 0.01 * 100) / 100, last_payment_amount: 9800, last_payment_date: day(issued + 12) });
+    return a;
+  };
+  items.push({ item_id: "amexhk", institution: "American Express", source: "manual", region: "HK", last_synced: new Date().toISOString(), accounts: [
+    hk("hkplat", "Platinum Card", "American Express Platinum Card (HK)", "2009", 23480.6, 200000, 12, 18240.5, 10),
+  ] });
+  items.push({ item_id: "hsbchk", institution: "HSBC", source: "manual", region: "HK", last_synced: new Date().toISOString(), accounts: [
+    hk("hsred", "Red Credit Card", "HSBC Red Credit Card", "6631", 4210.0, 60000, 24, 3120.8, 4),
+  ] });
   // [天数前, 账户, 商户, 金额, 类别, 细类, MCC, 渠道, pending]
   const T = [
     [0, "csr", "Blue Bottle Coffee", 6.75, "FOOD_AND_DRINK", "FOOD_AND_DRINK_COFFEE", "5814", "in store", true],
@@ -85,9 +98,16 @@
     [160, "gold", "Nobu", 240.0, "FOOD_AND_DRINK", "FOOD_AND_DRINK_RESTAURANT", "5812", "in store", false],
     [220, "csr", "Four Seasons", 890.0, "TRAVEL", "TRAVEL_LODGING", "3640", "online", false],
   ];
+  T.push(
+    [0, "hkplat", "Cathay Pacific", 4680, "TRAVEL", "TRAVEL_FLIGHTS", "3099", "online", true],
+    [2, "hkplat", "Wellcome", 412.3, "FOOD_AND_DRINK", "FOOD_AND_DRINK_GROCERIES", "5411", "in store", false],
+    [6, "hkplat", "Tim Ho Wan", 286, "FOOD_AND_DRINK", "FOOD_AND_DRINK_RESTAURANT", "5812", "in store", false],
+    [1, "hsred", "HKTVmall", 1088.5, "GENERAL_MERCHANDISE", "GENERAL_MERCHANDISE_ONLINE_MARKETPLACES", "5964", "online", false],
+  );
+  const HKD_ACCTS = new Set(["hkplat", "hsred"]);
   const transactions = T.map(([n, acct, merchant, amount, category, category_detail, mcc, channel, pending], i) => ({
     id: "tx" + i, account_id: acct, date: day(n), authorized_date: day(n), name: merchant.toUpperCase(), merchant,
-    amount, currency: "USD", category, category_detail, mcc, channel, website: null, pending,
+    amount, currency: HKD_ACCTS.has(acct) ? "HKD" : "USD", category, category_detail, mcc, channel, website: null, pending,
     detail: { personal_finance_category: { primary: category, detailed: category_detail, confidence_level: "VERY_HIGH" } }, logo: null,
   }));
   // 商户 logo 选择面板的例子：香港商场里的小店（Plaid 只给了银行描述，品牌库里有好几个同名品牌）
@@ -142,6 +162,16 @@
     const body = replies[m[1]] || {};
     return new Promise((r) => setTimeout(() => r(new Response(JSON.stringify(body), { status: 200, headers: { "Content-Type": "application/json" } })), 30));
   };
+  // 直接打开账单日历（&cal=1），再加 &due=天数 选好「截至」日期，&dueopen=1 展开明细
+  if (q.has("cal")) {
+    addEventListener("load", () => setTimeout(() => {
+      window.RT_CAL?.open();
+      setTimeout(() => {
+        if (q.has("due")) document.querySelector(`#bill-cal [data-due-days="${q.get("due")}"]`)?.click();
+        if (q.has("dueopen")) document.querySelector("#bill-cal [data-due-toggle]")?.click();
+      }, 300);
+    }, 900));
+  }
   // 直接打开某笔交易的详情（&detail=txhana），再加 &mpick=1 打开商户 logo 选择面板
   if (q.has("detail")) {
     addEventListener("load", () => setTimeout(() => {
