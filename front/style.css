@@ -1619,9 +1619,19 @@ html, body { overflow-x: clip; }
 .db-amt small { font-size: 10px; font-weight: 400; color: var(--muted); }
 .db-note { margin: 2px 2px 0; font-size: 11px; line-height: 1.5; color: var(--muted); }
 
-/* 多了这一栏，电脑上日历格子相应矮一点，整月仍然放得下 */
+/* 多了这一栏，电脑上日历格子按剩下的高度平分，整月（含图例）都放得下；
+   同一天几张卡叠成一摞（上面的压住下面的，每张的「账 / 还」角标都露出来），「+n」放到日期右边 */
 @media (min-width: 641px) {
-  .cal-panel .cal-day { min-height: clamp(46px, calc((min(88vh, 820px) - 392px) / 6), 96px); }
+  .cal-wrapx { align-items: stretch; }
+  .cal-grid { grid-auto-rows: minmax(40px, 1fr); }
+  .cal-panel .cal-day { min-height: 0; }
+  .cal-day .evs { gap: 0; }
+  .cal-day .ev + .ev { margin-top: -13px; }
+  .cal-day .ev:nth-child(1) { z-index: 3; }
+  .cal-day .ev:nth-child(2) { z-index: 2; }
+  .cal-day .ev:nth-child(3) { z-index: 1; }
+  .cal-day .ev.hl { z-index: 4; }
+  .cal-day .more { position: absolute; top: 6px; right: 7px; line-height: 13px; }
 }
 /* 日历上：今天到所选日期之间的底色，所选那天虚线框 */
 .cal-day.in-due:not(.out) { background: color-mix(in srgb, var(--seal) 5%, var(--card)); }

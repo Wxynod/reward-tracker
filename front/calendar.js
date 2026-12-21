@@ -96,6 +96,8 @@
     for (const e of evs) { if (!byDay.has(e.date)) byDay.set(e.date, []); byDay.get(e.date).push(e); }
     const t0 = todayLocal();
 
+    // 一个格子最多放几张卡：手机 2 张；电脑上 6 行的月份格子矮一点，也放 2 张
+    const cap = narrow() || cells > 35 ? 2 : 3;
     let html = WEEK.map((w, i) => `<div class="cal-dow${i >= 5 ? " wk" : ""}">${w}</div>`).join("");
     for (let i = 0; i < cells; i++) {
       const d = addDays(start, i);
@@ -105,7 +107,7 @@
       const urgent = list.some((e) => e.kind === "due" && !e.est && e.info && ["urgent", "overdue"].includes(e.info.level));
       html += `<button class="cal-day${out ? " out" : ""}${d >= t0 && d <= ui.dueTo ? " in-due" : ""}${d === ui.dueTo ? " due-end" : ""}${isToday ? " today" : ""}${past ? " past" : ""}${ui.sel === d ? " sel" : ""}${hasDue ? " has-due" : ""}${hasClose ? " has-close" : ""}${hasFee ? " has-fee" : ""}${urgent ? " urgent" : ""}" data-day="${d}" aria-label="${+d.slice(5, 7)}月${+d.slice(8)}日${list.length ? `，${list.length} 个事项` : ""}">
         <span class="num">${+d.slice(8)}</span>
-        ${list.length ? `<span class="evs">${list.slice(0, narrow() ? 2 : 3).map((e) => `<span class="ev ${e.kind}${e.est ? " est" : ""}" data-ev="${esc(evKey(e))}" title="${esc(cardName(e.a))} · ${KIND[e.kind][1]}${e.est ? "（预计）" : ""}">${RT_CARDS.face(e.a, "xs")}<i>${KIND[e.kind][0]}</i></span>`).join("")}${list.length > (narrow() ? 2 : 3) ? `<span class="more">+${list.length - (narrow() ? 2 : 3)}</span>` : ""}</span>` : ""}
+        ${list.length ? `<span class="evs">${list.slice(0, cap).map((e) => `<span class="ev ${e.kind}${e.est ? " est" : ""}" data-ev="${esc(evKey(e))}" title="${esc(cardName(e.a))} · ${KIND[e.kind][1]}${e.est ? "（预计）" : ""}">${RT_CARDS.face(e.a, "xs")}<i>${KIND[e.kind][0]}</i></span>`).join("")}${list.length > cap ? `<span class="more">+${list.length - cap}</span>` : ""}</span>` : ""}
       </button>`;
     }
     return { html, evs: evs.filter((e) => e.date.startsWith(ui.ym)) };
