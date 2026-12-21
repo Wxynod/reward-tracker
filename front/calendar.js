@@ -443,13 +443,10 @@
       if (e.pointerType === "touch") return;
       if (!e.relatedTarget || !e.relatedTarget.closest?.(".ag-item, .db-row, .cal-day")) clearHL(el);
     });
-    // 手机：左右滑动切月
-    let x0 = null;
-    el.addEventListener("touchstart", (e) => { if (e.target.closest(".cal-grid")) x0 = e.touches[0].clientX; }, { passive: true });
-    el.addEventListener("touchend", (e) => {
-      if (x0 == null) return;
-      const dx = e.changedTouches[0].clientX - x0; x0 = null;
-      if (Math.abs(dx) > 60) el.querySelector(`[data-cal-nav="${dx < 0 ? 1 : -1}"]`)?.click();
+    // 手机：在日历里左右滑 = 按一下上个月 / 下个月（竖着滚动、点按不算；横向滚动的列表里起手不算）
+    RT_UTIL.swipeStep(el.querySelector(".cal-body"), {
+      go: (dir) => el.querySelector(`[data-cal-nav="${dir}"]`)?.click(),
+      skip: (t) => !!t.closest(".due-by"),
     });
     return el;
   }

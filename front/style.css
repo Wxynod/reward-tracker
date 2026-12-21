@@ -3196,3 +3196,35 @@ html[data-theme="dark"] .mp-thumb img { filter: brightness(.94); }
 .mp-up .mp-txt small, .mp-paste .mp-txt small { white-space: normal; }
 .mp-txt small.mp-warn { color: var(--warn-ink, var(--muted)); }
 .mp-tag.t-mine { color: var(--seal); }
+
+/* ================================================================ 交易页：月份两边的「« ‹ 月份 › »」 */
+#tab-txns .filters > .mnav { display: flex; align-items: stretch; gap: 4px; border: 0; padding: 0; background: none; border-radius: 0; }
+.mnav > .csel-month { flex: 1 1 auto; min-width: 156px; }
+.mnav-btn {
+  flex: none; width: 34px; min-height: 36px; display: inline-grid; place-items: center; padding: 0; cursor: pointer;
+  border: 1px solid var(--line); border-radius: 8px; background: var(--field); color: var(--muted);
+  transition: border-color .18s ease, color .18s ease, background-color .18s ease;
+}
+.mnav-btn:hover { border-color: var(--ink); color: var(--ink); }
+.mnav-btn:active { background: color-mix(in srgb, var(--ink) 8%, var(--field)); }
+.mnav-btn:focus-visible { outline: 2px solid var(--seal); outline-offset: 1px; }
+/* 搜索框让出位置：电脑上短一点，最窄 120px */
+.filters > .gs-open { min-width: 120px; }
+/* 手机：第一行「卡片 + 搜索图标」，第二行「« ‹ 月份 › »」占满一整行，月份在中间 */
+@media (max-width: 560px) {
+  .filters { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "card search" "mnav mnav"; }
+  .filters > .csel-card { grid-area: card; }
+  .filters > .gs-open { grid-area: search; flex: none; min-width: 0; width: 40px; padding: 0; justify-content: center; }
+  .filters > .gs-open span, .filters > .gs-open kbd { display: none; }
+  #tab-txns .filters > .mnav { grid-area: mnav; gap: 6px; }
+  .mnav-btn { width: 38px; }
+  .mnav > .csel-month { min-width: 0; }
+  .mnav > .csel-month .csel-btn { justify-content: center; }
+  .mnav > .csel-month .csel-label { flex: 0 1 auto; }
+  .mnav > .csel-month .caret { margin-left: 0; }
+}
+@media (max-width: 380px) {
+  #tab-txns .filters > .mnav { gap: 4px; }
+  .mnav-btn { width: 34px; }
+  .mnav > .csel-month .csel-ico { display: none; }
+}

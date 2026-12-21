@@ -151,5 +151,68 @@
     panel.addEventListener("touchcancel", end);
   }
 
-  window.RT_UTIL = { pad, iso, parse, addDays, dow, todayLocal, WEEK, NO_SPEND, EN, LOC, L, T, txDay, settled, swipeToClose, inHScroll, haptic, backOpen, backClose, narrowTouch, reduced };
+  // 手机上左右滑 = 按一下「上一个 / 下一个」箭头（交易列表翻月、周报翻周、账单日历翻月、日期 / 月份选择器翻页）。
+  // 手指先走 10px 再定方向：横着走才算翻页，竖着走（上下滚动）和点按都不触发；内容跟着手指走，
+  // 松手超过 60px 或甩一下就翻。在这些区域里起手的横滑不再切换标签页（mobile.js 认 [data-swipe-step]）。
+  // can(dir) 判断那个方向还能不能翻，go(dir) 翻过去，move() 返回跟手移动的元素（翻页后会再取一次），skip(target) 为真时不接管。
+  function swipeStep(area, { can = () => true, go, move = () => area, skip = null }) {
+    area.setAttribute("data-swipe-step", "");
+    let g = null;
+    const settle = (el) => {
+      if (!el) return;
+      el.style.transition = "transform .3s cubic-bezier(.2, .85, .25, 1), opacity .2s ease";
+      el.style.transform = ""; el.style.opacity = "";
+    };
+    area.addEventListener("touchstart", (e) => {
+      g = null;
+      if (e.touches.length > 1) return;
+      const t = e.target, p = e.touches[0];
+      if (t.closest("input, select, textarea, [contenteditable], [data-noswipe]") || inHScroll(t, area) || skip?.(t)) return;
+      if (p.clientX < 22 || p.clientX > innerWidth - 22) return;   // 屏幕边缘留给 iPhone 的返回手势
+      g = { x0: p.clientX, y0: p.clientY, t0: Date.now(), dx: 0, mode: null, el: null };
+    }, { passive: true });
+    area.addEventListener("touchmove", (e) => {
+      if (!g) return;
+      const p = e.touches[0];
+      g.dx = p.clientX - g.x0;
+      const dy = p.clientY - g.y0;
+      if (!g.mode) {
+        if (Math.hypot(g.dx, dy) < 10) return;
+        if (Math.abs(g.dx) > Math.abs(dy) * 1.2) { g.mode = "side"; g.el = move(); }
+        else { g = null; return; }
+      }
+      if (e.cancelable) e.preventDefault();
+      const dir = g.dx < 0 ? 1 : -1, k = can(dir) ? 1 : 0.25;   // 到头了：只给一点点阻尼
+      if (g.el && !reduced()) {
+        g.el.style.transition = "none";
+        g.el.style.transform = `translateX(${g.dx * k}px)`;
+        g.el.style.opacity = String(1 - Math.min(0.5, Math.abs(g.dx * k) / 600));
+      }
+    }, { passive: false });
+    const end = () => {
+      if (!g || !g.mode) { g = null; return; }
+      const { dx, el } = g, ms = Math.max(1, Date.now() - g.t0);
+      g = null;
+      const dir = dx < 0 ? 1 : -1, fast = Math.abs(dx) / ms > 0.5;
+      if (!((Math.abs(dx) > 60 || (fast && Math.abs(dx) > 30)) && can(dir))) return settle(el);
+      haptic();
+      if (!el || reduced()) { if (el) el.style.transform = el.style.opacity = ""; return go(dir); }
+      // 旧内容往手指方向滑出去，新内容从另一边滑进来
+      el.style.transition = "transform .14s ease-in, opacity .14s ease-in";
+      el.style.transform = `translateX(${dir * -40}%)`; el.style.opacity = "0";
+      setTimeout(() => {
+        el.style.transition = "none"; el.style.transform = ""; el.style.opacity = "";
+        go(dir);
+        const n = move();
+        if (!n) return;
+        n.style.transition = "none"; n.style.transform = `translateX(${dir * 30}%)`; n.style.opacity = "0";
+        void n.offsetWidth;
+        settle(n);
+      }, 130);
+    };
+    area.addEventListener("touchend", end);
+    area.addEventListener("touchcancel", end);
+  }
+
+  window.RT_UTIL = { pad, iso, parse, addDays, dow, todayLocal, WEEK, NO_SPEND, EN, LOC, L, T, txDay, settled, swipeToClose, swipeStep, inHScroll, haptic, backOpen, backClose, narrowTouch, reduced };
 })();

@@ -127,7 +127,7 @@ export const SKINS = [
     glass: { a: 0.86, blur: 10 },
     radius: "0px",
     css: `
-      .card, .stat, .an-card, .program, .filters > *, .month { border: 1.5px solid #141312; }
+      .card, .stat, .an-card, .program, .filters > :not(.mnav), .mnav > *, .month { border: 1.5px solid #141312; }
       .program, .stat, .an-card, .card { box-shadow: 5px 5px 0 rgb(20 19 18 / .85); }
       .btn { border-radius: 0; border-color: #141312; }
       .brand h1 { font-family: var(--font-sans); font-weight: 800; letter-spacing: -.01em; }

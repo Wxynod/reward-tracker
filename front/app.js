@@ -489,6 +489,15 @@ function filteredTxns({ ignoreCat = false } = {}) {
   ).sort((a, b) => (txDay(a) < txDay(b) ? 1 : txDay(a) > txDay(b) ? -1 : 0));   // 稳定排序：同一天保持原来的顺序
 }
 
+// 交易页的月份往前 / 往后翻 n 个月（没选月份时从本月算起）
+function stepTxnMonth(n) {
+  const el = $("#f-month");
+  const [y, m] = (el.value || today().slice(0, 7)).split("-").map(Number);
+  const k = y * 12 + (m - 1) + n;
+  el.value = `${Math.floor(k / 12)}-${String((k % 12) + 1).padStart(2, "0")}`;
+  el.dispatchEvent(new Event("input", { bubbles: true }));
+}
+
 function renderTxns() {
   const list = filteredTxns();
   // 顶部汇总只算已入账的：处理中的多是预授权（酒店押金、加油、小费前的餐费），金额偏高、还可能撤销
@@ -1606,6 +1615,9 @@ function bind() {
   $("#btn-logout").addEventListener("click", logout);
   $("#login-form").addEventListener("submit", doLogin);
   ["#f-account", "#f-month"].forEach((s) => $(s).addEventListener("input", renderTxns));
+  // 月份两边的 ‹ › 翻一个月、« » 翻一年；手机上在交易列表里左右滑也是翻一个月
+  $(".mnav").addEventListener("click", (e) => { const b = e.target.closest("[data-mstep]"); if (b) stepTxnMonth(+b.dataset.mstep); });
+  RT_UTIL.swipeStep($("#txn-list"), { go: (dir) => stepTxnMonth(dir) });
   bindRewards();
   window.RT_ANALYTICS?.bind();
   $("#cat-bar").addEventListener("click", (e) => {

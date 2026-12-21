@@ -1,7 +1,7 @@
 // Reward Tracker — 手机上的手势（只在触屏、窄屏时生效，电脑上什么都不改）：
 // 1. 在页面内容上左右滑：切换上一个 / 下一个标签页。内容和标签下划线跟着手指走，松手过一半（或甩一下）就切过去。
 //    从屏幕最左 / 最右边缘起手的不算（留给 iPhone 的返回手势）；在能横向滚动的区域（积分卡轮播、类别、英文标签栏）、
-//    图表、输入框里起手的也不算。
+//    图表、输入框里起手的也不算；交易列表里起手的横滑是翻上 / 下一个月（[data-swipe-step]，见 util.js swipeStep）。
 // 2. 在页面最顶上往下拉：同步（和「同步」按钮一样，只从 Worker 取最新数据，不去银行刷新）。
 // 3. 标签栏吸顶：往下翻时贴在屏幕顶上，加一条细线。
 (function () {
@@ -82,7 +82,7 @@
     const t = e.touches[0], target = e.target;
     if (target.closest("input, select, textarea, [contenteditable], [data-noswipe], .csel-pop, .settings")) return;
     const inMain = main.contains(target) || nav.contains(target);
-    const side = inMain && t.clientX > EDGE && t.clientX < innerWidth - EDGE && !target.closest(".chart") && !U.inHScroll(target, app);
+    const side = inMain && t.clientX > EDGE && t.clientX < innerWidth - EDGE && !target.closest(".chart, [data-swipe-step]") && !U.inHScroll(target, app);
     const pull = scrollY <= 0;
     if (!side && !pull) return;
     g = { x0: t.clientX, y0: t.clientY, t0: Date.now(), side, pull, mode: null, dx: 0, dy: 0, page: $(".tab.active") };

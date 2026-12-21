@@ -257,6 +257,12 @@
   }
 
   // ---------------------------------------------------------------- 事件
+  // 手机上在月份 / 日期选择器里左右滑 = 按一下上一个 / 下一个箭头（月份翻年、日期翻月）；下拉列表不接管
+  RT_UTIL.swipeStep(pop, {
+    skip: () => !cur || cur.type === "select",
+    go: (dir) => cur && shiftView(dir),
+    move: () => pop.querySelector(".cp-months, .cp-days"),
+  });
   pop.addEventListener("click", (e) => {
     e.stopPropagation();                       // 别让设置面板、「不计入分析」弹窗把这次点击当成点在外面
     if (!cur) return;

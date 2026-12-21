@@ -492,6 +492,9 @@
       </div>`;
     document.body.appendChild(el);
     el.addEventListener("click", onClick);
+    // 手机：在周报里左右滑 = 按一下上一周 / 下一周（竖着滚动、点按不算）
+    const step = (dir) => el.querySelector(`[data-wk-step="${dir}"]:not([disabled])`);
+    RT_UTIL.swipeStep(el.querySelector(".wk-scroll"), { can: (dir) => !!step(dir), go: (dir) => step(dir)?.click() });
     el.addEventListener("keydown", (e) => {
       const r = e.target.closest?.("[data-wk-txn]");
       if (r && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); openTxn(r.dataset.wkTxn); }
@@ -627,14 +630,6 @@
     if (e.key === "ArrowRight") el.querySelector('[data-wk-step="1"]:not([disabled])')?.click();
   }, true);
 
-  // 手机：左右滑动翻周
-  let touchX = null;
-  document.addEventListener("touchstart", (e) => { if (e.target.closest?.("#weekly .wk-hero")) touchX = e.touches[0].clientX; }, { passive: true });
-  document.addEventListener("touchend", (e) => {
-    if (touchX == null) return;
-    const dx = e.changedTouches[0].clientX - touchX; touchX = null;
-    if (Math.abs(dx) > 60) document.querySelector(`#weekly [data-wk-step="${dx < 0 ? 1 : -1}"]:not([disabled])`)?.click();
-  });
 
   // 分析页顶部的入口
   function renderEntry() {

@@ -19,8 +19,8 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="fonts/cdhs.css?v=20261207e" media="print" onload="this.media='all'">
-  <link rel="stylesheet" href="style.css?v=20261221e">
-  <link rel="stylesheet" href="skins.css?v=20261218a">
+  <link rel="stylesheet" href="style.css?v=20261221m">
+  <link rel="stylesheet" href="skins.css?v=20261221m">
 </head>
 <body>
   <!-- 开屏加载进度（boot.js）。data-scripts = boot.js 之后、app.js 之前的 <script src> 个数，加减脚本时一起改 -->
@@ -174,7 +174,13 @@
       <div class="summary" id="summary"></div>
       <div class="filters">
         <select id="f-account" data-cardselect aria-label="卡片"><option value="">全部卡片</option></select>
-        <input type="month" id="f-month" aria-label="月份">
+        <div class="mnav" role="group" aria-label="切换月份">
+          <button type="button" class="mnav-btn" data-mstep="-12" aria-label="上一年" title="上一年"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m11 6-6 6 6 6M18 6l-6 6 6 6"/></svg></button>
+          <button type="button" class="mnav-btn" data-mstep="-1" aria-label="上个月" title="上个月"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg></button>
+          <input type="month" id="f-month" aria-label="月份">
+          <button type="button" class="mnav-btn" data-mstep="1" aria-label="下个月" title="下个月"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button>
+          <button type="button" class="mnav-btn" data-mstep="12" aria-label="下一年" title="下一年"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 6 6 6-6 6M13 6l6 6-6 6"/></svg></button>
+        </div>
         <button type="button" id="btn-search" class="gs-open" aria-keyshortcuts="/ Control+K Meta+K" title="搜索全部交易（/ 或 ⌘K）">
           <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
           <span>搜索交易</span><kbd aria-hidden="true">/</kbd>
@@ -237,28 +243,28 @@
     </span>
   </div>
   <div id="toast" role="status"></div>
-  <script src="i18n.js?v=20261216d"></script>
+  <script src="i18n.js?v=20261221m"></script>
   <script src="maps-key.js?v=20261207e"></script>
-  <script src="util.js?v=20261216b"></script>
-  <script src="select.js?v=20261207e"></script>
+  <script src="util.js?v=20261221m"></script>
+  <script src="select.js?v=20261221m"></script>
   <script src="icons.js?v=20261207e"></script>
   <script src="brands.js?v=20261218n"></script>
   <script src="rewards.js?v=20261216c"></script>
   <script src="cards.js?v=20261215m"></script>
   <script src="drill.js?v=20261207e"></script>
   <script src="analytics.js?v=20261216b"></script>
-  <script src="weekly.js?v=20261217c"></script>
+  <script src="weekly.js?v=20261221m"></script>
   <script src="push.js?v=20261207e"></script>
   <script src="ignore.js?v=20261207e"></script>
   <script src="fx.js?v=20261207e"></script>
   <script src="btnprog.js?v=20261214a"></script>
-  <script src="app.js?v=20261218p"></script>
+  <script src="app.js?v=20261221m"></script>
   <script src="detail.js?v=20261217c"></script>
   <script src="merchant.js?v=20261218q"></script>
   <script src="search.js?v=20261215m"></script>
   <script src="acct.js?v=20261216a"></script>
   <script src="apple.js?v=20261215b"></script>
-  <script src="calendar.js?v=20261221c"></script>
-  <script src="mobile.js?v=20261215m"></script>
+  <script src="calendar.js?v=20261221m"></script>
+  <script src="mobile.js?v=20261221m"></script>
 </body>
 </html>

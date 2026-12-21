@@ -211,7 +211,7 @@
     "上一笔": "Previous", "下一笔": "Next", "上一笔（←）": "Previous (←)", "下一笔（→）": "Next (→)", "上一个账户": "Previous account", "下一个账户": "Next account",
     "搜索商户 / 描述": "Search merchants", "搜索交易": "Search", "搜索全部交易（/ 或 ⌘K）": "Search all transactions (/ or ⌘K)", "消费": "Spend", "输入总积分": "Total points",
     "Statement closing date：每月几号出账单": "Statement closing date: the day of the month the statement is cut",
-    "上个月": "Previous month", "下个月": "Next month", "关闭": "Close", "关闭（Esc）": "Close (Esc)", "向左滚动": "Scroll left", "向右滚动": "Scroll right",
+    "上个月": "Previous month", "下个月": "Next month", "上一年": "Previous year", "下一年": "Next year", "切换月份": "Change month", "关闭": "Close", "关闭（Esc）": "Close (Esc)", "向左滚动": "Scroll left", "向右滚动": "Scroll right",
     "收起": "Less", "更多": "More", "查看": "View", "点": "pts", "笔": "txns",
     // 提示
     "请先登录": "Please sign in", "登录已过期，请重新登录": "Session expired, please sign in again", "同步中…": "Syncing…", "已同步": "Synced", "超过 2 小时未同步，已自动同步": "Over 2 hours since the last sync — synced automatically",
