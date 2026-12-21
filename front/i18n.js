@@ -351,6 +351,7 @@
     "餐饮、线上超市、流媒体": "dining, online groceries, streaming", "餐饮、机票、酒店、租车": "dining, flights, hotels, car rental",
     "机票、酒店": "flights, hotels", "超市、餐饮": "groceries, dining", "餐饮、机票": "dining, flights", "餐饮、药店": "dining, drugstores",
     // 杂项
+    "和你配过 logo 的描述相似": "Similar to a description you gave a logo", "商户 logo 库": "Merchant logo library",
     "可信度": "confidence", "已记住": "Remembered", "未设置（按月底）": "not set (month-end)", "时间范围跟随上方筛选": "range follows the filter above",
     "图库里的其他卡面": "Other faces in library", "上次同步": "Last synced", "额度": "Limit", "可用": "Available", "已用": "Used",
   };

@@ -5,7 +5,8 @@
 //   ② Plaid 识别出的交易对手（可信度「高 / 非常高」）的网站
 //   ③ Plaid 返回的商户网站（只来自低可信度交易对手的不算）
 //   ④ Plaid 按商户 ID 给的 logo
-//   ⑤ Brandfetch 按名称搜索：名称完全一致的品牌只有一个时才采用。同名的有好几个（Hana 有 5 个）就当没找到，
+//   ⑤ logo 库：银行描述和已经配过 logo 的描述足够相似（logolib.js，阈值由回测定）
+//   ⑥ Brandfetch 按名称搜索：名称完全一致的品牌只有一个时才采用。同名的有好几个（Hana 有 5 个）就当没找到，
 //      免得把青衣城的餐厅 Hana 认成同名的加密项目 hana.network。
 // 都没有就显示彩色类别图标。
 
@@ -104,14 +105,17 @@
     }
     return { ...rewards, merchants: out };
   }
+  let localVer = 0;   // 本机记录每改一次加 1（logo 库据此知道要重算）
   function setLocal(k, v) {
+    localVer++;
     if (v) local[k] = v; else delete local[k];
     try { localStorage.setItem(LS, JSON.stringify(local)); } catch { /* 存满了也不影响云端 */ }
   }
 
   // ---------------------------------------------------------------- 自动匹配
   // 返回 { domain?, img?, src, conf?, name? }：src = table / plaid / plaid-site / plaid-logo / name / none
-  function autoMatch(t, { queueSearch = true } = {}) {
+  // lib = false：不查 logo 库（logo 库建库时自己调用，避免绕回来）
+  function autoMatch(t, { queueSearch = true, lib = true } = {}) {
     const text = `${t.merchant || ""} ${t.name || ""}`;
     for (const [re, d] of BRANDS) if (re.test(text)) return { domain: d, src: "table" };
     const cps = merchantCps(t);
@@ -126,6 +130,9 @@
     const sureLogo = cps.find((c) => c.logo_url && HIGH.has(c.confidence_level));
     if (sureLogo) return { img: sureLogo.logo_url, src: "plaid-logo", conf: sureLogo.confidence_level, name: sureLogo.name };
     if (t.logo) return { img: t.logo, src: "plaid-logo" };
+    // ⑤ logo 库：和已经配过 logo 的银行描述足够相似（logolib.js，阈值由回测定）
+    const sim = lib ? window.RT_LOGOLIB?.match(t) : null;
+    if (sim) return { ...(sim.domain ? { domain: sim.domain } : { img: sim.img }), src: "similar", score: sim.score, from: sim.from, name: sim.name };
     const key = norm(t.merchant);
     if (key && searched.has(key)) return searched.get(key) ? { domain: searched.get(key), src: "name" } : { src: "none" };
     if (queueSearch && key && CLIENT_ID && !queue.includes(t.merchant)) queue.push(t.merchant);
@@ -208,7 +215,7 @@
     domainUrl: (domain, size = 128) => logoUrl(domain, size),
     searchPending: (cb) => { onFound = cb; drain(); },
     // 选择面板（merchant.js）用
-    current, autoMatch, keyOf, getOverride, setLocal, saved, pack, search, domainOf, merchantCps, norm,
+    current, autoMatch, keyOf, localVer: () => localVer, getOverride, setLocal, saved, pack, search, domainOf, merchantCps, norm,
     candidateSrcs: (m) => srcsOf({ ...m, manual: true }),
     _pickByName: (list, name) => pickByName(list, norm(name)),   // 测试用
   };

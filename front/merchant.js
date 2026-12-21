@@ -42,13 +42,15 @@
     if (c.via === "exact") return L("名称完全一致", "Exact name match");
     if (c.via === "similar") return L("名称相近", "Similar name");
     if (c.via === "url") return L("你输入的网址", "The website you typed");
-    if (c.via === "mine") return c.img ? L("你加过的图片", "Your image") : L("你之前选的", "Your earlier pick");
+    if (c.via === "mine") return (c.img ? L("你加过的图片", "Your image") : L("你之前选的", "Your earlier pick")) + (c.count > 1 ? L(` · 用在 ${c.count} 种描述`, ` · used for ${c.count} descriptions`) : "");
+    if (c.via === "lib") return L(`描述相似 ${Math.round(c.score * 100)}%`, `${Math.round(c.score * 100)}% similar description`);
     return "";
   }
   // 越可靠越靠前：Plaid 高可信度 > 品牌表 > Plaid 网站 / logo > 同名品牌（认证过的在前）> 相近名称 > Plaid 低可信度
   function rank(c) {
     const confScore = { VERY_HIGH: 100, HIGH: 95, MEDIUM: 70, LOW: 20, UNKNOWN: 15 };
     if (c.via === "plaid") return confScore[c.conf] ?? 15;
+    if (c.via === "lib") return c.sure ? 85 : 35 + c.score * 10;
     return { table: 90, "plaid-site": 80, "plaid-logo": 75, exact: c.verified ? 50 : 45, similar: 30, url: 99 }[c.via] ?? 10;
   }
   function addTo(list, c) {
@@ -67,6 +69,8 @@
     }
     if (t.website) addTo(list, { domain: B.domainOf(t.website), via: "plaid-site" });
     if (t.logo) addTo(list, { img: t.logo, name: t.merchant, via: "plaid-logo" });
+    // logo 库里描述最像的几张（自动匹配用的就是第一张，达到阈值才会自动用）
+    for (const c of window.RT_LOGOLIB?.suggest(t, 3) || []) if (c.score >= 0.2) addTo(list, { ...c, via: "lib" });
     return list;
   }
   function fromSearch(results, name) {
@@ -97,21 +101,24 @@
     }
     return labels;
   }
+  // 同一张图 / 同一个网站只出现一行，副标题列出它用过的全部商户（以前只显示最新那一家，看起来像把前一家盖掉了）
   function mineFor(q) {
     const want = nk(q);
     if (want.length < 2) return [];
-    const out = [], seen = new Set();
-    const recs = Object.entries(B.saved()).filter(([, v]) => v && !v.none && (v.img || v.d))
-      .sort(([, a], [, b]) => (b.img ? 1 : 0) - (a.img ? 1 : 0) || (b.at || 0) - (a.at || 0));
-    for (const [k, v] of recs) {
-      const names = [...(mineLabels().get(k) || [])];
-      const own = v.name && !GENERIC.has(String(v.name).toLowerCase()) ? v.name : "";
-      const hay = [k, own, ...names].map(nk);
+    const LIB = window.RT_LOGOLIB?.build();
+    const recs = B.saved();
+    const out = [];
+    const groups = LIB ? [...LIB.logos.values()].filter((g) => g.manual && (g.img || g.domain)) : [];
+    groups.sort((a, b) => (b.img ? 1 : 0) - (a.img ? 1 : 0) || (b.at || 0) - (a.at || 0));
+    for (const g of groups) {
+      const keys = [...g.keys];
+      const names = [...g.merchants];
+      const own = [...new Set(keys.map((k) => recs[k]?.name).filter((n) => n && !GENERIC.has(String(n).toLowerCase())))];
+      const hay = [...keys, ...own, ...names].map(nk);
       if (!hay.some((h) => h.includes(want))) continue;
-      const same = v.img ? `i:${v.img}` : `d:${v.d}`;
-      if (seen.has(same)) continue;
-      seen.add(same);
-      out.push({ key: k, ...(v.img ? { img: v.img } : { domain: v.d }), name: names[0] || own || v.d || k, via: "mine" });
+      const label = names.length ? names : own.length ? own : keys;
+      out.push({ key: keys[0], ...(g.img ? { img: g.img } : { domain: g.domain }), name: label[0] || g.domain || "",
+        sub: label.length > 1 ? label.join(" · ") : g.domain || "", count: keys.length, via: "mine" });
       if (out.length >= 5) break;
     }
     return out;
@@ -143,7 +150,7 @@
   function optRow(c, group) {
     const id = `${group}:${idOf(c)}`;
     const title = c.name || c.domain || L("Plaid 提供的 logo", "Logo from Plaid");
-    const sub = c.domain && c.name ? c.domain : "";
+    const sub = c.sub || (c.domain && c.name ? c.domain : "");
     return `<button type="button" class="mp-opt${sel === id ? " on" : ""}" role="radio" aria-checked="${sel === id}" data-pick="${esc(id)}">
         ${thumb(c)}
         <span class="mp-txt"><b>${esc(title)}</b><small>${sub ? `${esc(sub)} · ` : ""}<span class="mp-tag t-${esc(c.via)}">${esc(tagText(c))}</span></small></span>
@@ -209,7 +216,7 @@
   }
   function autoNote() {
     const m = B.autoMatch(txn, { queueSearch: false });
-    return { table: L("品牌对照表", "brand list"), plaid: "Plaid", "plaid-site": L("Plaid 网站", "Plaid website"), "plaid-logo": L("Plaid logo", "Plaid logo"), name: L("同名品牌", "same-name brand"), none: L("没有匹配到", "no match") }[m.src] || "";
+    return { table: L("品牌对照表", "brand list"), plaid: "Plaid", "plaid-site": L("Plaid 网站", "Plaid website"), "plaid-logo": L("Plaid logo", "Plaid logo"), name: L("同名品牌", "same-name brand"), similar: L(`描述相似 ${Math.round((m.score || 0) * 100)}%`, `${Math.round((m.score || 0) * 100)}% similar description`), none: L("没有匹配到", "no match") }[m.src] || "";
   }
   let savedSel = null;
 

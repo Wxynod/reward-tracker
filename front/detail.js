@@ -64,11 +64,11 @@
   // 商户 logo 现在是怎么来的（选择面板里的说法一致）
   const SRC_ZH = {
     table: "品牌对照表", plaid: "Plaid 识别", "plaid-site": "Plaid 提供的网站", "plaid-logo": "Plaid 提供的 logo",
-    name: "按名称自动匹配", none: "没有匹配到", manual: "你手动选择", "manual-none": "你选了不显示 logo",
+    name: "按名称自动匹配", similar: "和你配过 logo 的描述相似", none: "没有匹配到", manual: "你手动选择", "manual-none": "你选了不显示 logo",
   };
   function logoRow(m) {
     const what = m.name || m.domain || (m.img ? (m.manual ? "上传的图片" : "Plaid logo") : "类别图标");
-    const how = SRC_ZH[m.src] + (m.conf ? ` · 可信度${CONF[m.conf] || m.conf}` : "");
+    const how = SRC_ZH[m.src] + (m.conf ? ` · 可信度${CONF[m.conf] || m.conf}` : "") + (m.src === "similar" ? ` · ${Math.round(m.score * 100)}% · ${m.from}` : "");
     return `<span class="mrow"><span class="mrow-txt"><b>${esc(what)}</b><small>${esc(how)}</small></span><button type="button" class="mrow-btn" data-mpick>更换</button></span>`;
   }
   window.dIconFail = (img) => {

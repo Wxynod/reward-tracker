@@ -1186,6 +1186,8 @@ function renderSettings() {
   }).join("") : `<p class="hint">还没有。编辑模式下改过的倍数会出现在这里。</p>`;
   const il = $("#ignore-list");
   if (il && window.RT_IGNORE) il.innerHTML = RT_IGNORE.settingsList();
+  const ll = $("#logolib-sum");
+  if (ll && window.RT_LOGOLIB) ll.innerHTML = RT_LOGOLIB.settingsHTML();
 }
 
 // 写积分设置：免费版 Cloudflare KV 每天只能写 1,000 次，所以

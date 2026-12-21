@@ -139,8 +139,26 @@
     g.fillStyle = "#7a2e8c"; g.fillRect(0, 0, 128, 128);
     g.fillStyle = "#fff"; g.font = "bold 30px serif"; g.textAlign = "center"; g.textBaseline = "middle";
     g.fillText("Praise", 64, 52); g.font = "18px serif"; g.fillText("HOUSE", 64, 84);
-    mineRec = { praisehousetsingyihk: { img: c.toDataURL("image/png"), name: "上传的图片", at: Date.now() - 864e5 } };
+    // 同一张图又用在 Praise House 的另一种银行描述上（以前选择面板只显示最新那一家）
+    transactions.splice(4, 0, {
+      id: "txpraise2", account_id: "gold", date: day(6), authorized_date: day(6), name: "PRAISE HOUSE KOWLOON BAY HK", merchant: "Praise House Kowloon Bay",
+      amount: 41, currency: "USD", category: "FOOD_AND_DRINK", category_detail: "FOOD_AND_DRINK_COFFEE", mcc: "5814",
+      channel: "in store", website: null, pending: false, logo: null,
+      detail: { original_description: "PRAISE HOUSE KOWLOON BAY HK", personal_finance_category: { primary: "FOOD_AND_DRINK", detailed: "FOOD_AND_DRINK_COFFEE", confidence_level: "LOW" } },
+    }, {
+      // 还没有 logo 的第三家分店：按描述相似度自动配上
+      id: "txpraise3", account_id: "gold", date: day(1), authorized_date: day(1), name: "PRAISE HOUSE 88 MONGKOK HK", merchant: "Praise House",
+      amount: 29, currency: "USD", category: "FOOD_AND_DRINK", category_detail: "FOOD_AND_DRINK_COFFEE", mcc: "5814",
+      channel: "in store", website: null, pending: false, logo: null,
+      detail: { original_description: "PRAISE HOUSE 88 MONGKOK HK", personal_finance_category: { primary: "FOOD_AND_DRINK", detailed: "FOOD_AND_DRINK_COFFEE", confidence_level: "LOW" } },
+    });
+    const img = c.toDataURL("image/png");
+    mineRec = { praisehousetsingyihk: { img, name: "上传的图片", at: Date.now() - 864e5 }, praisehousekowloonbayhk: { img, name: "Praise House", at: Date.now() - 3600e3 } };
   }
+  // &lthr=0.5：预览里临时指定 logo 库自动匹配的阈值（正式阈值写在 logolib.js）
+  if (q.has("lthr")) window.RT_LLIB_T = Number(q.get("lthr"));
+  // &llib=1 打开设置里的「商户 logo 库」，&llib=bt 直接看回测
+  if (q.has("llib")) addEventListener("load", () => setTimeout(() => window.RT_LOGOLIB?.open(), 1300));
   const data = {
     env: "production", items, transactions,
     benefits: [{ id: "b1", name: "Amex Gold 开卡消费", account_id: "gold", type: "spend", target: 6000, start: day(60), end: ahead(30), keywords: "", note: "" }],
