@@ -75,9 +75,11 @@ function hsbcOwedSign(a, it) {
   const L = a.liability;
   if (L?.source === "hsbc_hk_web") {
     const min = magnitude(L.minimum_payment_amount);
-    out.liability = { ...L, minimum_payment_amount: min, last_payment_amount: magnitude(L.last_payment_amount),
-      // 有最低还款就一定是欠款，不看符号
-      last_statement_balance: min > 0 ? magnitude(L.last_statement_balance) : flip(L.last_statement_balance) };
+    // 有最低还款就一定是欠款，不看符号
+    const stmt = min > 0 ? magnitude(L.last_statement_balance) : flip(L.last_statement_balance);
+    out.liability = { ...L, last_payment_amount: magnitude(L.last_payment_amount), last_statement_balance: stmt,
+      // 有欠款而最低还款是 0：当作网银没给，不当成「不用还」，也不显示「最低 HK$0.00」
+      minimum_payment_amount: min === 0 && stmt > 0 ? null : min };
   }
   return out;
 }
@@ -201,7 +203,8 @@ function dueInfo(a) {
   const nothing = stmt <= 0;
   const remaining = owed - pay.amount > 0.004 ? owed - pay.amount : 0;
   const fullPaid = !nothing && remaining === 0;
-  const paid = !nothing && (need <= 0.004 || (pay.amount > 0 && pay.amount >= need - 0.005));
+  // 「已还」要么是返现 / 退款把欠款全抵掉了，要么真的有还款；最低还款是 0 而还有余额、也没还过款，不算已还
+  const paid = !nothing && (owed <= 0.004 || (pay.amount > 0 && pay.amount >= need - 0.005));
   const level = L.is_overdue && !paid ? "overdue" : paid || nothing ? "paid" : days <= 3 ? "urgent" : days <= 7 ? "soon" : "ok";
   return { ...L, days, paid, fullPaid, nothing, remaining, owed, pay, credits, level, nativeAmounts: !!a.fx, orig_currency: a.orig_currency || null };
 }

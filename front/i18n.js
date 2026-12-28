@@ -362,7 +362,7 @@
   };
 
   // ---------------------------------------------------------------- 规则（整段匹配；$ 金额、数字原样保留）
-  const N = "([\\d,.]+)", AMT = "([−\\-+]?(?:HK)?\\$?[\\d,.]+%?)";
+  const N = "([\\d,.]+)", AMT = "([−\\-+]?(?:(?:HK|US)?\\$|CN¥)?[\\d,.]+%?)";
   const R = (src, f) => [new RegExp("^" + src + "$"), f];
   const RULES = [
     // 日期
@@ -401,7 +401,7 @@
     R("下次约", () => "next ≈"),
     R("交易来自你上传的 Apple Card CSV(?:，已更新到 (\\d+) 月 (\\d+) 日)?；Daily Cash 按 Apple Pay 2%、Apple 直营及可识别的合作商户 3% 估算。点开卡片上传新的 CSV、看详情。",
       (_, mo, d) => `Transactions come from the Apple Card CSV files you upload${mo ? `, up to date through ${m(mo)} ${d}` : ""}. Daily Cash is estimated at 2% (Apple Pay), 3% for direct Apple purchases and recognized partners. Open the card to upload a newer CSV or see details.`),
-    R("之后已结算 ([+−\\-]?\\$[\\d,.]+)", (_, a) => `${a} settled since`),
+    R("之后已结算 ([+−\\-]?(?:\\$|CN¥)[\\d,.]+)", (_, a) => `${a} settled since`),
     R("共 (\\d+) 笔", (_, n) => `${n} in total`),
     R("最早 (.+)", (_, d) => `earliest ${tr(d)}`),
     R("上次导入 (.+)", (_, d) => `last import ${d}`),
@@ -457,7 +457,7 @@
     R("账单日已设为每月 (\\d+) 号", (_, d) => `Closing day set to the ${d}${["th", "st", "nd", "rd"][(d % 100 > 10 && d % 100 < 14) ? 0 : Math.min(d % 10, 4) % 4] || "th"}`),
     // 金额 / 计数
     R(AMT + " ?点", (_, a) => `${a} pts`),
-    R("(\\S+) 录入 " + AMT + " ?点?", (_, d, a) => `${a}${/\$/.test(a) ? "" : " pts"} recorded ${d}`),
+    R("(\\S+) 录入 " + AMT + " ?点?", (_, d, a) => `${a}${/[$¥]/.test(a) ? "" : " pts"} recorded ${d}`),
     R("之后已结算 " + AMT + " 点", (_, a) => `${a} pts settled since`),
     R("(\\d+) 笔消费", (_, n) => plural(n, "purchase")),
     R("(\\d+) 笔", (_, n) => plural(n, "txn")),

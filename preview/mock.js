@@ -50,10 +50,11 @@
     return a;
   };
   // 汇丰网银推送的快照：余额、结单结欠照抄网银（负数 = 欠款，正数 = 溢缴），带 as_of 和 source
-  const hsbcWeb = (id, name, official, mask, bal, limit, due, stmt, issued) => {
+  // min 不填时按欠款 1%；网银有时给 0（有欠款也是 0）
+  const hsbcWeb = (id, name, official, mask, bal, limit, due, stmt, issued, min = Math.max(0, Math.round(-stmt * 0.01 * 100) / 100)) => {
     const a = hk(id, name, official, mask, bal, limit, due, stmt, issued), as_of = new Date().toISOString();
     a.balance_available = limit + Math.min(0, bal); a.balance_as_of = as_of;
-    Object.assign(a.liability, { as_of, source: "hsbc_hk_web", minimum_payment_amount: Math.max(0, Math.round(-stmt * 0.01 * 100) / 100) });
+    Object.assign(a.liability, { as_of, source: "hsbc_hk_web", minimum_payment_amount: min });
     return a;
   };
   items.push({ item_id: "amexhk", institution: "American Express", source: "manual", region: "HK", last_synced: new Date().toISOString(), accounts: [
@@ -61,13 +62,14 @@
   ] });
   items.push({ item_id: "hsbchk", institution: "HSBC", source: "manual", region: "HK", last_synced: new Date().toISOString(), accounts: [
     // 和汇丰网银快照一样的正负号：欠款是负数
-    hsbcWeb("hsred", "Red Credit Card", "HSBC Red Credit Card", "6631", -4210.0, 60000, 24, -3120.8, 4),
-    // &hsbc=all：再加几种情况（欠款且已还一部分 / 真的溢缴 / 没有欠款 / 只导入过月结单）
+    hsbcWeb("hsred", "Red Credit Card", "HSBC Red Credit Card", "6631", -4210.0, 60000, 24, -3120.8, 4, 0),
+    // &hsbc=all：再加几种情况（欠款且已还一部分 / 真的溢缴 / 没有欠款 / 只导入过月结单 / 人民币已还清）
     ...(q.get("hsbc") === "all" ? [
       hsbcWeb("hsmile", "EveryMile Credit Card", "HSBC EveryMile Credit Card", "7742", -1500.0, 80000, 9, -2400.0, 6),
       hsbcWeb("hsgold", "Gold Credit Card", "HSBC Gold Credit Card", "8853", 250.0, 50000, 13, 250.0, 6),
       hsbcWeb("hssig", "Visa Signature Card", "HSBC Visa Signature Card", "9964", 0, 70000, 17, 0, 6),
       hk("hseasy", "easy Credit Card", "HSBC easy Credit Card", "1175", 900.0, 40000, 20, 640.0, 5),
+      { ...hsbcWeb("hsbc_pulse_cny", "Pulse RMB", "HSBC Pulse Dual Currency Card", "2086", -300.0, 50000, 7, -500.0, 18), currency: "CNY" },
     ] : []),
   ] });
   // [天数前, 账户, 商户, 金额, 类别, 细类, MCC, 渠道, pending]
@@ -119,11 +121,12 @@
     [6, "hkplat", "Tim Ho Wan", 286, "FOOD_AND_DRINK", "FOOD_AND_DRINK_RESTAURANT", "5812", "in store", false],
     [1, "hsred", "HKTVmall", 1088.5, "GENERAL_MERCHANDISE", "GENERAL_MERCHANDISE_ONLINE_MARKETPLACES", "5964", "online", false],
   );
-  if (q.get("hsbc") === "all") T.push([2, "hsmile", "PAYMENT - THANK YOU", -900, null, null, null, "other", false]);
+  if (q.get("hsbc") === "all") T.push([2, "hsmile", "PAYMENT - THANK YOU", -900, null, null, null, "other", false],
+    [3, "hsbc_pulse_cny", "PAYMENT - THANK YOU", -500, null, null, null, "other", false]);
   const HKD_ACCTS = new Set(["hkplat", "hsred", "hsmile", "hsgold", "hssig", "hseasy"]);
   const transactions = T.map(([n, acct, merchant, amount, category, category_detail, mcc, channel, pending], i) => ({
     id: "tx" + i, account_id: acct, date: day(n), authorized_date: day(n), name: merchant.toUpperCase(), merchant,
-    amount, currency: HKD_ACCTS.has(acct) ? "HKD" : "USD", category, category_detail, mcc, channel, website: null, pending,
+    amount, currency: acct === "hsbc_pulse_cny" ? "CNY" : HKD_ACCTS.has(acct) ? "HKD" : "USD", category, category_detail, mcc, channel, website: null, pending,
     detail: { personal_finance_category: { primary: category, detailed: category_detail, confidence_level: "VERY_HIGH" } }, logo: null,
   }));
   // 商户 logo 选择面板的例子：香港商场里的小店（Plaid 只给了银行描述，品牌库里有好几个同名品牌）
