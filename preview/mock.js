@@ -1,5 +1,5 @@
 // Reward Tracker — 主题预览用的假数据（只给 preview/index.html 用，不会部署到 GitHub Pages）。
-// 打开方式：preview/index.html?skin=<主题 id>&mode=light|dark&lang=zh|en&tab=rewards|txns|benefits|accounts|analytics
+// 打开方式：preview/index.html?skin=<主题 id>&mode=light|dark&lang=zh|en&tab=rewards|txns|benefits|accounts|analytics&hsbc=all
 // 拦截发往 Worker 的 /api/* 请求，返回一份虚构的账户和交易；页面其余部分（样式、渲染、主题）全部是真代码。
 (function () {
   const q = new URLSearchParams(location.search);
@@ -49,11 +49,26 @@
     Object.assign(a.liability, { last_statement_issue_date: day(issued), minimum_payment_amount: Math.round(stmt * 0.01 * 100) / 100, last_payment_amount: 9800, last_payment_date: day(issued + 12) });
     return a;
   };
+  // 汇丰网银推送的快照：余额、结单结欠照抄网银（负数 = 欠款，正数 = 溢缴），带 as_of 和 source
+  const hsbcWeb = (id, name, official, mask, bal, limit, due, stmt, issued) => {
+    const a = hk(id, name, official, mask, bal, limit, due, stmt, issued), as_of = new Date().toISOString();
+    a.balance_available = limit + Math.min(0, bal); a.balance_as_of = as_of;
+    Object.assign(a.liability, { as_of, source: "hsbc_hk_web", minimum_payment_amount: Math.max(0, Math.round(-stmt * 0.01 * 100) / 100) });
+    return a;
+  };
   items.push({ item_id: "amexhk", institution: "American Express", source: "manual", region: "HK", last_synced: new Date().toISOString(), accounts: [
     hk("hkplat", "Platinum Card", "American Express Platinum Card (HK)", "2009", 23480.6, 200000, 12, 18240.5, 10),
   ] });
   items.push({ item_id: "hsbchk", institution: "HSBC", source: "manual", region: "HK", last_synced: new Date().toISOString(), accounts: [
-    hk("hsred", "Red Credit Card", "HSBC Red Credit Card", "6631", 4210.0, 60000, 24, 3120.8, 4),
+    // 和汇丰网银快照一样的正负号：欠款是负数
+    hsbcWeb("hsred", "Red Credit Card", "HSBC Red Credit Card", "6631", -4210.0, 60000, 24, -3120.8, 4),
+    // &hsbc=all：再加几种情况（欠款且已还一部分 / 真的溢缴 / 没有欠款 / 只导入过月结单）
+    ...(q.get("hsbc") === "all" ? [
+      hsbcWeb("hsmile", "EveryMile Credit Card", "HSBC EveryMile Credit Card", "7742", -1500.0, 80000, 9, -2400.0, 6),
+      hsbcWeb("hsgold", "Gold Credit Card", "HSBC Gold Credit Card", "8853", 250.0, 50000, 13, 250.0, 6),
+      hsbcWeb("hssig", "Visa Signature Card", "HSBC Visa Signature Card", "9964", 0, 70000, 17, 0, 6),
+      hk("hseasy", "easy Credit Card", "HSBC easy Credit Card", "1175", 900.0, 40000, 20, 640.0, 5),
+    ] : []),
   ] });
   // [天数前, 账户, 商户, 金额, 类别, 细类, MCC, 渠道, pending]
   const T = [
@@ -104,7 +119,8 @@
     [6, "hkplat", "Tim Ho Wan", 286, "FOOD_AND_DRINK", "FOOD_AND_DRINK_RESTAURANT", "5812", "in store", false],
     [1, "hsred", "HKTVmall", 1088.5, "GENERAL_MERCHANDISE", "GENERAL_MERCHANDISE_ONLINE_MARKETPLACES", "5964", "online", false],
   );
-  const HKD_ACCTS = new Set(["hkplat", "hsred"]);
+  if (q.get("hsbc") === "all") T.push([2, "hsmile", "PAYMENT - THANK YOU", -900, null, null, null, "other", false]);
+  const HKD_ACCTS = new Set(["hkplat", "hsred", "hsmile", "hsgold", "hssig", "hseasy"]);
   const transactions = T.map(([n, acct, merchant, amount, category, category_detail, mcc, channel, pending], i) => ({
     id: "tx" + i, account_id: acct, date: day(n), authorized_date: day(n), name: merchant.toUpperCase(), merchant,
     amount, currency: HKD_ACCTS.has(acct) ? "HKD" : "USD", category, category_detail, mcc, channel, website: null, pending,

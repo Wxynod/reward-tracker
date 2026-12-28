@@ -64,7 +64,25 @@ function normLiability(L, cur, quote) {
   }
   return out;
 }
-function normAccount(a, it) {
+// 汇丰网银快照的正负号和其他来源相反：欠款是负数，溢缴是正数（-100 = 欠 100）。
+// 在这里统一成「正数 = 欠款」，还款状态、账单日历、截至某天应还、额度条都按这一个方向算。
+// 只翻网银快照的数；月结单（PDF）导入的本来就是正数 = 欠款，不动。
+const flip = (v) => (typeof v === "number" ? (v ? -v : 0) : v);
+const magnitude = (v) => (typeof v === "number" ? Math.abs(v) : v);
+function hsbcOwedSign(a, it) {
+  if (it.source !== "manual" || !isHSBC(it) || a.type !== "credit") return a;
+  const out = a.balance_as_of ? { ...a, balance_current: flip(a.balance_current) } : { ...a };
+  const L = a.liability;
+  if (L?.source === "hsbc_hk_web") {
+    const min = magnitude(L.minimum_payment_amount);
+    out.liability = { ...L, minimum_payment_amount: min, last_payment_amount: magnitude(L.last_payment_amount),
+      // 有最低还款就一定是欠款，不看符号
+      last_statement_balance: min > 0 ? magnitude(L.last_statement_balance) : flip(L.last_statement_balance) };
+  }
+  return out;
+}
+function normAccount(raw, it) {
+  const a = hsbcOwedSign(raw, it);
   const cur = a.currency;
   const pulse = a.id === pulseCnyId && cur === "CNY";
   const day = a.balance_as_of?.slice(0, 10) || a.liability?.last_statement_issue_date || today();
@@ -1450,17 +1468,9 @@ function dueChip(a) {
 function balanceText(a) {
   return a.fx ? fmtOrig(a.orig.balance_current, a.orig_currency) : moneyText(a.balance_current, a);
 }
-// 已用额度。各来源的正负号不一样：Plaid、交易累计、Amex 网银快照里欠款是正数；汇丰网银快照（ledgerBalance）里欠款是负数
-// （-HK$338.20 = 欠 338.20）。所以不看来源，拿「额度 − 可用额度」对一下：余额的哪个方向和它吻合，就按哪个方向算欠款。
-// 没有可用额度时按正数 = 欠款。负数欠款按 0 算（多还了钱）。
+// 已用额度：正数 = 欠款（汇丰网银的符号在 hsbcOwedSign 里统一过）；负数是多还了钱，按 0 算
 function usedCredit(a) {
-  const bal = (a.fx ? toUSD(a.orig.balance_current, a.fx.rate) : a.balance_current) || 0;
-  const lim = a.limit, avail = a.balance_available;
-  if (lim && avail != null && bal < 0) {
-    const byAvail = lim - avail;
-    if (Math.abs(byAvail + bal) < Math.abs(byAvail - bal)) return -bal;
-  }
-  return Math.max(0, bal);
+  return Math.max(0, (a.fx ? toUSD(a.orig.balance_current, a.fx.rate) : a.balance_current) || 0);
 }
 function limitBar(a) {
   const used = usedCredit(a), lim = a.limit;
